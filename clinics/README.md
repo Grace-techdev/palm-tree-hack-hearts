@@ -38,6 +38,8 @@ python3 clinics/build_data.py
 - December 2025 is a half month, so trends stop at November 2025.
 - Clinics are listed by name or map position, never ranked. A clinic is compared only with its own history.
 - The 3D map is the module in `clinics/map/` (three.js is vendored, so it works offline). If WebGL is not available the region view falls back to a flat map.
+- **Follow-up list** (Clinic trend, your own clinic only): positive Strep A tests not treated at the same visit in the 8 weeks to the month shown, still-waiting first with days waiting, then those treated later. It is the clinic's own list and is never shown for a neighbour. `build_state.py` writes it to `state.js`.
+- **State view** (health department): every region for the month shown, with tests, the share positive against the region's own usual for that time of year ("Above usual" at 5 points or more, with at least 20 tests), how many clinics are busier than usual, and a "Rise likely" heads-up for the coming wet-season month. "Rise likely" is a stand-in until Bureau of Meteorology rainfall is added: it uses only past years' positive share for that month, with no statistical test. Rebuild with `python3 clinics/build_state.py`.
 - Requests, offers and sharing settings are kept in the browser (`localStorage`); there is no server. The dataset has no staffing data, so "busier" means more visits than the clinic's own usual, not a staffing measure.
 
 Synthetic data: no real clinics or patients.

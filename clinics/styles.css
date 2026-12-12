@@ -182,3 +182,12 @@ form.inline input { flex: 1; min-width: 200px; }
 .call-note { margin-top: 14px; padding: 10px 14px; border-radius: 12px; font-weight: 600; }
 .call-note.ok { background: var(--teal-tint); color: var(--teal); }
 .call-note.bad { background: #F8E9E1; color: #9C4625; }
+
+/* Follow-up list and State view */
+.followup, .detail-grid + .followup { margin-top: 16px; }
+table.fu { width: 100%; border-collapse: collapse; font-size: 15px; }
+table.fu th { text-align: left; font-weight: 600; color: var(--secondary); padding: 8px 10px; border-bottom: 1px solid var(--border-2); }
+table.fu td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+table.fu td small { display: block; color: var(--secondary); font-size: 13px; }
+table.fu tr.wait td:first-child { box-shadow: inset 3px 0 0 var(--busier); }
+table.fu .chip { margin-left: 6px; }

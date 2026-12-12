@@ -4,6 +4,7 @@
    Requests, offers and sharing settings live in this browser only. */
 (function () {
   const D = window.CLINIC_DATA;
+  const S = window.CLINIC_STATE;
   const STORE = "clinic-network-v1";
   const byId = Object.fromEntries(D.clinics.map((c) => [c.id, c]));
   const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -349,7 +350,78 @@
           ${mine ? `<button class="btn primary" data-act="tab" data-tab="help">${icon("help")}Ask for help</button>` : `<button class="btn primary" data-act="tab" data-tab="help">Go to the help board</button>`}
         </div>
       </div>
-    </div>`}`;
+    </div>`}
+    ${mine ? followupPanel(c) : ""}`;
+  }
+
+  /* ---------- follow-up list: the clinic's own positives not treated at the visit ---------- */
+  const DAY = 86400000;
+  const monthEnd = (i) => { const [y, m] = D.months[i].split("-"); return new Date(Date.UTC(+y, +m, 0)); };
+  const fmtDate = (s) => new Date(s + "T00:00:00Z").toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  function followupPanel(c) {
+    const end = monthEnd(state.month);
+    const from = new Date(end - 55 * DAY);
+    const rows = (S.followup[c.id] || [])
+      .map(([visit, pid, treated]) => ({ visit, pid, treated: treated && new Date(treated + "T00:00:00Z") <= end ? treated : "" }))
+      .filter((r) => { const d = new Date(r.visit + "T00:00:00Z"); return d >= from && d <= end; })
+      .map((r) => Object.assign(r, { days: Math.round(((r.treated ? new Date(r.treated + "T00:00:00Z") : end) - new Date(r.visit + "T00:00:00Z")) / DAY) }))
+      .sort((a, b) => (a.treated ? 1 : 0) - (b.treated ? 1 : 0) || b.days - a.days);
+    const waiting = rows.filter((r) => !r.treated).length;
+    return `<div class="panel followup">
+      <h2>Follow-up list <span class="you" style="vertical-align:middle">${icon("lock")}Your clinic only</span></h2>
+      <p class="hint" style="margin-top:0">Positive Strep A tests not treated at the same visit, in the 8 weeks to the end of ${monthLabel(state.month)}. ${waiting ? `<b>${waiting} still waiting</b> for treatment.` : "Nobody is still waiting."} This list stays in your clinic and is never shared with the region.</p>
+      ${rows.length ? `<table class="fu"><thead><tr><th>Tested</th><th>Person</th><th>Status</th></tr></thead><tbody>${rows.map((r) => `<tr class="${r.treated ? "" : "wait"}"><td>${fmtDate(r.visit)}</td><td>${esc(r.pid)}</td><td>${r.treated ? `Treated ${fmtDate(r.treated)}, ${r.days} days later` : `<b>Still waiting, ${r.days} days</b>`}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No positive tests waiting for treatment in these 8 weeks.</div>`}
+    </div>`;
+  }
+
+  /* ---------- State view: every region, from the program totals ---------- */
+  const share = (p, t) => (t >= 20 && p >= 0 ? (100 * p) / t : null);
+  function regionTotals(r, i) {
+    const w = +state.win;
+    let t = 0, p = 0;
+    for (let k = i - w + 1; k <= i; k++) { t += Math.max(0, S.regions[r].tests[k]); p += Math.max(0, S.regions[r].positives[k]); }
+    return { t, p };
+  }
+  function riseLikely(r) {
+    // Stand-in until rainfall is added: is next month, in past years, a higher-positive month for this region?
+    const next = (+D.months[state.month].slice(5)) % 12 + 1;
+    if (![12, 1, 2, 3].includes(next)) return null;
+    let st = 0, sp = 0, at = 0, ap = 0;
+    for (let k = 0; k <= state.month; k++) {
+      const t = Math.max(0, S.regions[r].tests[k]), p = Math.max(0, S.regions[r].positives[k]);
+      at += t; ap += p;
+      if (+D.months[k].slice(5) === next) { st += t; sp += p; }
+    }
+    const a = share(sp, st), b = share(ap, at);
+    return a !== null && b !== null && a - b >= 5 ? { a: Math.round(a), b: Math.round(b), n: st } : null;
+  }
+  function stateView() {
+    const i = state.month;
+    const rows = D.regions.map((r) => {
+      const now = regionTotals(r.id, i);
+      const past = D.months.map((_, k) => k).filter((k) => k !== i && (k - i) % 12 === 0 && k >= +state.win - 1).map((k) => regionTotals(r.id, k));
+      const usual = past.reduce((s, x) => ({ t: s.t + x.t, p: s.p + x.p }), { t: 0, p: 0 });
+      const sh = share(now.p, now.t), us = share(usual.p, usual.t);
+      const clinics = D.clinics.filter((c) => c.region === r.id);
+      const busier = clinics.filter((c) => at(c, "status") === "busier").length;
+      return { r, now, sh, us, above: sh !== null && us !== null && sh - us >= 5, busier, n: clinics.length, rise: riseLikely(r.id) };
+    });
+    const nextName = MONTH_NAMES[(+D.months[i].slice(5)) % 12];
+    return `<div class="head"><div><h1>State view</h1><p>All ${D.regions.length} regions in the Strep A program, ${windowLabel()}. For the health department: where to send support next.</p></div></div>
+    <div class="panel"><table class="fu state"><thead><tr><th>Region</th><th>Tests</th><th>Positive</th><th>Usual for this time of year</th><th>Clinics busier than usual</th><th>${nextName}, from past years</th></tr></thead><tbody>
+      ${rows.map((x) => `<tr class="${x.above ? "wait" : ""}"><td><b>${esc(x.r.name)}</b><small>${esc(x.r.jurisdiction)}</small></td>
+        <td>${num(x.now.t < D.suppress_below ? -1 : x.now.t)}</td>
+        <td>${x.sh === null ? "–" : Math.round(x.sh) + "%"}${x.above ? ` <span class="chip busier">${icon("up")}Above usual</span>` : ""}</td>
+        <td>${x.us === null ? "–" : Math.round(x.us) + "%"}</td>
+        <td>${x.busier} of ${x.n}</td>
+        <td>${x.rise ? `<span class="chip busier">${icon("up")}Rise likely</span><small>${x.rise.a}% in past ${nextName}s vs ${x.rise.b}% overall</small>` : `<span class="hint">No sign</span>`}</td></tr>`).join("")}
+    </tbody></table></div>
+    <div class="panel notes"><ul class="rules">
+      <li>"Positive" is the share of tests that found Strep A. "Above usual" means at least 5 points above the region's own share for the same time in the other years, with at least 20 tests. Shown only with 20 or more tests.</li>
+      <li>"Clinics busier than usual" uses the same rule as My region: at least 25% more visits than the clinic's own usual.</li>
+      <li>"Rise likely" is a stand-in until Bureau of Meteorology rainfall is added: it flags a region when next month is in the wet season (December to March) and that month's positive share in past years was at least 5 points above the region's overall share. It has no statistical test.</li>
+      <li>Regions are listed in order, never ranked. Counts under ${D.suppress_below} show as "&lt;${D.suppress_below}".</li>
+    </ul></div>`;
   }
 
   function requestCard(r) {
@@ -417,7 +489,7 @@
       const open = openRequests().filter((r) => r.status === "open").length;
       const tab = (id, label, extra) => `<button class="${state.tab === id ? "on" : ""}" data-act="tab" data-tab="${id}">${label}${extra || ""}</button>`;
       body = `<nav class="controls">
-        <div class="tabs">${tab("region", "My region")}${tab("detail", "Clinic trend")}${tab("help", "Help board", open ? `<span class="count">${open}</span>` : "")}${tab("sharing", "What we share")}</div>
+        <div class="tabs">${tab("region", "My region")}${tab("detail", "Clinic trend")}${tab("help", "Help board", open ? `<span class="count">${open}</span>` : "")}${tab("sharing", "What we share")}${tab("state", "State view")}</div>
         <div class="spacer"></div>
         <div class="seg" role="group" aria-label="Window">
           <button class="${state.win === "1" ? "on" : ""}" data-act="win" data-win="1">1 month</button>
@@ -425,7 +497,7 @@
         </div>
         ${stepperHtml()}
       </nav>
-      ${state.tab === "region" ? regionView() : state.tab === "detail" ? detailView() : state.tab === "help" ? helpView() : sharingView()}`;
+      ${state.tab === "region" ? regionView() : state.tab === "detail" ? detailView() : state.tab === "help" ? helpView() : state.tab === "state" ? stateView() : sharingView()}`;
     }
     app.innerHTML = `<div class="wrap">${top}${body}
       <footer class="foot"><span class="synthetic">Synthetic data</span><span>Hack for Hearts 2026 demo. Not real clinics or patients. Requests, offers and sharing settings are kept in this browser only.</span><span class="spacer"></span>${state.me ? `<button class="btn small ghost" data-act="reset">Reset demo</button>` : ""}</footer></div>`;
