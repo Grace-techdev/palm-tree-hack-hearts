@@ -16,7 +16,7 @@
     document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
     document.querySelectorAll(".tabs button").forEach(b => { $("tab-" + b.dataset.tab).hidden = b.dataset.tab !== t; });
     $("period-wrap").hidden = !(t === "overview" || t === "report");
-    $("area").parentElement.hidden = t === "live";
+    $("area").parentElement.hidden = t === "live" || t === "design";
     render();
   }
   window.setTab = setTab;

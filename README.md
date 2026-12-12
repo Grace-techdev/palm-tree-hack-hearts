@@ -1,4 +1,48 @@
-# Palm Tree – Hack for Hearts
+# Palm Tree – Hack for Hearts: Strep A Connect
+
+**Live demo:** https://palm-tree-connect.vercel.app · **Clinic Network:** [`clinics/`](clinics/) · **Our Community:** [`community/`](community/) · **Family alert calls:** [`alerts/`](alerts/) · **Data review:** [`docs/data-quality.md`](docs/data-quality.md)
+
+**Team:** Palm Tree. All data is synthetic (Hack for Hearts synthetic dataset, Interfuze, CC BY-NC 4.0).
+
+## Run it locally
+
+- Clinic Network: `python3 -m http.server 5191 --directory clinics`, then open http://localhost:5191 (3D map: http://localhost:5191/map/demo.html)
+- Our Community with family alert calls: `node alerts/server/relay.mjs`, then open http://localhost:5199/community/ and the clinic trigger at http://localhost:5199/alerts/demo/trigger.html
+
+## Project name and one line
+
+**Strep A Connect**: one platform on the Strep A testing data with two apps, so neighbouring clinics can share the load and families know when to bring their children in early.
+
+## Who it is for and what they would do with it
+
+- **Clinic Network (clinic managers and staff).** Today each clinic sees only its own Strep A activity. Clinic Network shows every clinic in the region at trend level: visits, tests, positives and same-day treatment, each against that clinic's own usual for the time of year (busier, as usual or quieter). A busy clinic asks for help, a neighbour offers staff, and the busy clinic accepts. Each clinic chooses what it shares with the region. No patient-level data, counts under 5 hidden, clinics listed by name, never ranked.
+- **Our Community (parents and families).** A phone-first page that says in plain words whether skin sores and sore throats are more common than usual in their community right now, what to look out for, and that the clinic can test in about an hour so treatment can start the same day. Families sign up once; when something serious is happening, the clinic approves an alert and every signed-up family gets a call with a short spoken message. In the demo the call rings the app; in production the same trigger would dial the parent's phone through a telephony provider.
+
+## Where a person says yes
+
+- **Family alerts:** a named clinic person reads the alert and approves it before any call goes out. Nothing is sent automatically.
+- **Community updates:** each update carries "Shared by [clinic] on [date]": the clinic decides what goes out to families.
+- **Sharing between clinics:** each clinic sets what it shares with its region (trends only), and asking for, offering and accepting help are all decisions made by people.
+- **Families:** they opt in once, with consent, and can change or turn off calls at any time.
+
+## How we used the data
+
+**Trusted:** the visit, test and treatment tables, which join one to one. The analyser's HL7 messages match the clinic records run for run once resent copies are removed, and point-of-care results agree with lab culture in 96.8% of the 1,803 samples tested both ways.
+
+**Threw out or flagged:** 39 resent HL7 messages (counted once); the later visit of 8 same-day duplicate pairs; 30 tests with no valid point-of-care result (left out of positivity); December 2025 as a trend point (half a month); counts under 5 (hidden). We compare each community only with its own usual for the same months in other years, because visits drop by about 39% every July to September. Full review: `docs/data-quality.md` (17 issues, each with a decision).
+
+**Would not claim:** that point-of-care testing reduced Strep A or rheumatic fever; that any community is doing better or worse than another; that a quieter month means less disease (it can mean access, staffing or a data gap); anything about individual patients. "Busier" means more visits than the clinic's own usual, not a staffing measure: the data has no staffing figures. All data is synthetic.
+
+## Repo and demo
+
+- Repo: https://github.com/Grace-techdev/palm-tree-hack-hearts
+- Demo link: https://palm-tree-connect.vercel.app
+
+---
+
+# Earlier work in this repo: Strep A Pulse
+
+The team's first dashboard, kept for reference.
 
 **Project name: Strep A Pulse** *(working name)*
 
@@ -23,6 +67,8 @@ For a **remote clinic manager**, or the health team at an **Aboriginal Community
 - **Can we trust the data?** See duplicate messages, communities going quiet, analysers that went silent, and register changes that are not changes in disease.
 - **Write-up:** produce a short update for a community health meeting. Claude drafts it from aggregate facts only, and the page checks every number.
 - **Live feed:** watch analyser results arrive and get an alert when an analyser goes silent for longer than chance would explain.
+- **Plan ahead:** service-level forecasts for the next 3 months (tests, positives, analyser tubes), each with last year's accuracy shown. Written-out rules turn them into suggestions (outreach, tube orders, calls to quiet clinics, extending proven programs) that a named person approves or declines. Nothing is predicted about any person.
+- **How it fits:** the system design. See [`namashworks/DESIGN.md`](namashworks/DESIGN.md). Medicare numbers and IHIs stay inside the clinic; only counts leave it, under the community's rules.
 
 ### Where a person says yes
 
@@ -81,7 +127,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 python3 src/load_data.py
 
-# Strep A Pulse: rebuild the dashboard data (needs pandas and scipy)
+## Strep A Pulse: rebuild the dashboard data (needs pandas and scipy)
 cd namashworks
 python3 pipeline/build_metrics.py
 python3 pipeline/build_silver.py

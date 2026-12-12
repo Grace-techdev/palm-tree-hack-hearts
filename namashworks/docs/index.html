@@ -72,7 +72,7 @@ table { border-collapse: collapse; font-size: 12px; width: 100%; margin-top: 8px
 th, td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--grid); }
 th:first-child, td:first-child { text-align: left; }
 .axis text { fill: var(--text-secondary); font-size: 11px; }
-.tabs { display: flex; gap: 4px; margin-top: 16px; border-bottom: 1px solid var(--grid); }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 16px; border-bottom: 1px solid var(--grid); }
 .tabs button { background: none; color: var(--text-secondary); border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 12px; font-weight: 600; }
 .tabs button[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--series-1); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
@@ -115,6 +115,8 @@ tr.sel td { background: var(--accent-wash); }
     <button role="tab" data-tab="trust" aria-selected="false">Can we trust the data?</button>
     <button role="tab" data-tab="report" aria-selected="false">Write-up</button>
     <button role="tab" data-tab="live" aria-selected="false">Live feed</button>
+    <button role="tab" data-tab="plan" aria-selected="false">Plan ahead</button>
+    <button role="tab" data-tab="design" aria-selected="false">How it fits</button>
   </nav>
 
   <div class="filters">
@@ -126,6 +128,8 @@ tr.sel td { background: var(--accent-wash); }
   <div id="tab-trust" class="tabpanel" hidden></div>
   <div id="tab-report" class="tabpanel" hidden></div>
   <div id="tab-live" class="tabpanel" hidden></div>
+  <div id="tab-plan" class="tabpanel" hidden></div>
+  <div id="tab-design" class="tabpanel" hidden></div>
 
   <div id="tab-overview" class="tabpanel">
   <section class="tiles" aria-label="Key figures">
@@ -186,6 +190,7 @@ tr.sel td { background: var(--accent-wash); }
 <script src="data/metrics.js"></script>
 <script src="data/silver.js"></script>
 <script src="data/feed.js"></script>
+<script src="data/forecast.js"></script>
 <script>
 "use strict";
 const M = window.METRICS;
@@ -460,6 +465,7 @@ function render() {
   history.replaceState(null, "", `#tab=${window.TAB || "overview"}&area=${area.id}&period=${p}`);
   if (window.renderSilver) window.renderSilver(area);
   if (window.renderGold) window.renderGold(area, p);
+  if (window.renderPlan) window.renderPlan(area);
   const idx = periodIdx(p), pi = priorIdx(idx);
   const cur = stats(area, idx), prev = pi ? stats(area, pi) : null;
 
@@ -494,6 +500,7 @@ window.addEventListener("hashchange", () => {
 let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 150); });
 </script>
 <script src="gold-ui.js"></script>
+<script src="plan-ui.js"></script>
 <script src="silver-ui.js"></script>
 <div id="print-area"></div>
 </body>
