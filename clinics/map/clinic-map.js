@@ -276,7 +276,7 @@
       var pad = new THREE.Mesh(discGeo, padMat); pad.position.set(x, TOP + 0.016, z); pad.scale.setScalar(rad + 0.95); pad.userData.regionId = r.id; scene.add(pad); padMeshes.push(pad);
       var edgeMat = new THREE.MeshBasicMaterial({ color: TEAL, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
       var edge = new THREE.Mesh(new THREE.RingGeometry(0.975, 1, 96).rotateX(-Math.PI / 2), edgeMat); edge.position.copy(pad.position); edge.position.y += 0.004; edge.scale.copy(pad.scale); scene.add(edge);
-      var label = el('button', 'cmap-label cmap-rlabel', esc(r.name)); label.type = 'button'; label.title = 'Focus on ' + r.name;
+      var label = el('button', 'cmap-label cmap-rlabel is-off', esc(r.name)); label.type = 'button'; label.title = 'Focus on ' + r.name;
       label.addEventListener('click', function () { api.focusRegion(r.id); });
       labelLayer.appendChild(label);
       var rec = { d: r, clinics: list, x: x, z: z, rad: rad, pad: pad, padMat: padMat, edge: edge, edgeMat: edgeMat, label: label, labelW: 0, labelH: 0 };
@@ -406,8 +406,11 @@
     }
 
     /* ---------- Banner, tooltip ---------- */
-    var bannerTimer = null;
+    var bannerTimer = null, bannerHold = 0;
     function showBanner(html, ms, cls) {
+      // A help message is never overwritten by a routine timeline message
+      if (!cls && Date.now() < bannerHold) return;
+      bannerHold = cls ? Date.now() + (ms || 2500) : 0;
       banner.innerHTML = html; banner.className = 'cmap-banner is-on' + (cls ? ' ' + cls : '');
       clearTimeout(bannerTimer); bannerTimer = setTimeout(function () { banner.classList.remove('is-on'); }, ms || 2500);
     }
@@ -540,19 +543,21 @@
           var ly = Math.max(o.p.y - k.labelH / 2 - 14, lastBottom + 8); ly = clamp(ly, 64, h - k.labelH - (showControls ? 100 : 10));
           if (legend.parentNode && lx + k.labelW > w - legend.offsetWidth - 28 && ly < legend.offsetHeight + 24) ly = Math.max(ly, legend.offsetHeight + 30);
           lastBottom = ly + k.labelH;
+          placed.push({ x: lx, y: ly, w: k.labelW, h: k.labelH });
           k.label.style.transform = 'translate(' + Math.round(lx) + 'px,' + Math.round(ly) + 'px)';
           var ax = left ? lx + k.labelW : lx, ay = ly + k.labelH / 2, dx = o.p.x - ax, dy = o.p.y - ay;
           k.lead.style.width = Math.round(Math.hypot(dx, dy)) + 'px';
           k.lead.style.transform = 'translate(' + ax.toFixed(1) + 'px,' + ay.toFixed(1) + 'px) rotate(' + Math.atan2(dy, dx).toFixed(4) + 'rad)';
         });
       });
-      regions.forEach(function (r) { put(r, r.x, TOP + 0.1, r.z + r.rad + 1.1, intro > 0.9 && !focusRegionId, -6); });
+      var myRegion = myClinicId && byId[myClinicId] ? byId[myClinicId].d.region : null;
+      regions.forEach(function (r) { put(r, r.x, TOP + 0.1, r.z + r.rad + 1.1, intro > 0.9 && !focusRegionId && r.d.id !== myRegion, -6); });
     }
 
     function frame() {
       if (destroyed) return;
       raf = requestAnimationFrame(frame);
-      var dt = Math.min(clock.getDelta(), 0.05); time += dt;
+      var dt = Math.min(clock.getDelta(), 0.1); time += dt;
       if (!w) { resize(); if (!w) return; }
       var a = still ? 1 : 1 - Math.exp(-dt * 4.2), b = still ? 1 : 1 - Math.exp(-dt * 6.5);
       if (!view) {
@@ -670,6 +675,7 @@
       },
       clearHelpArcs: function () { helpArcs.forEach(removeHelp); helpArcs = []; return api; },
       demoHelp: function () {
+        api.pause();
         var d = opts.demoHelp;
         if (d && byId[d.from] && byId[d.to] && (!focusRegionId || focusRegionId === byId[d.to].d.region)) return api.showHelpArc(d.from, d.to);
         var r = regionById[focusRegionId] || (myClinicId && regionById[byId[myClinicId].d.region]) || regions[0];
