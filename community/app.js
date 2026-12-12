@@ -41,6 +41,10 @@
   };
 
   var ICON = {
+    more: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 5-5 4 4 7-8"/><path d="M14.500 7H20v5.500"/></svg>',
+    usual: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.500h14M5 14.500h14"/></svg>',
+    less: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 5 5 4-4 7 8"/><path d="M14.500 17H20v-5.500"/></svg>',
+    phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 3.500h3l1.500 4-2 1.500a11 11 0 0 0 6 6l1.500-2 4 1.500v3a2 2 0 0 1-2 2A15.500 15.500 0 0 1 4.500 5.500a2 2 0 0 1 2-2z"/></svg>',
     pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>',
     chevron: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>',
     back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>',
@@ -50,8 +54,8 @@
     speak: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.500 9a4 4 0 0 1 0 6M19 6.500a7.500 7.500 0 0 1 0 11"/></svg>',
     share: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.500"/><circle cx="18" cy="6" r="2.500"/><circle cx="18" cy="18" r="2.500"/><path d="m8.200 11 7.600-4M8.200 13l7.600 4"/></svg>',
     heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.500-7-10a4 4 0 0 1 7-2.500A4 4 0 0 1 19 10c0 5.500-7 10-7 10z"/></svg>',
-    sore: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 40 26 12c2-3.500 6-4.500 9-2.500s4 6 2 9.500L22 44"/><circle class="spot" cx="27" cy="20" r="3"/><circle class="spot" cx="21" cy="30" r="2.400"/><circle class="spot" cx="29.500" cy="28" r="1.800"/></svg>',
-    throat: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M18 6v12c0 4-3 6-8 8-3 1.200-5 4-5 8v8M30 6v12c0 4 3 6 8 8 3 1.200 5 4 5 8v8"/><circle class="spot" cx="24" cy="20" r="4"/><path d="M24 10v3M24 27v3"/></svg>',
+    sore: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 39 25 11.500c2-3.500 6.200-4.600 9.500-2.700s4.400 6 2.500 9.500L21 46"/><circle class="spot" cx="27" cy="19" r="3.200"/><circle class="spot" cx="21.500" cy="29" r="2.400"/><circle class="spot" cx="30" cy="27.500" r="1.700"/></svg>',
+    throat: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M18 5v13c0 4-3 6.200-8 8.200C6.800 27.500 5 30 5 34v9M30 5v13c0 4 3 6.200 8 8.200 3.200 1.300 5 3.800 5 7.800v9"/><circle class="spot" cx="24" cy="19" r="3.600"/><path d="M24 9.500v3M24 25.500v3M16.500 19h-0.100M31.500 19h0.100"/></svg>',
     joint: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 6v14l10 6 10 16M26 6v10"/><circle class="spot" cx="24" cy="24" r="5"/></svg>'
   };
 
@@ -129,10 +133,10 @@
     var on = optedIn();
     return '<section class="card alert-card" id="alert-optin">' +
       '<div class="switch-row">' +
-        '<div><h3 id="alert-label">Get a call if something serious happens in my community</h3>' +
+        '<div class="switch-text">' + ICON.phone + '<div><h3 id="alert-label">Get a call if something serious happens in my community</h3>' +
         '<p class="small" id="alert-help">' + (on
           ? "On. " + esc(c.clinic) + " can ring this phone with a short spoken message."
-          : "Off. Turn on and " + esc(c.clinic) + " can ring this phone with a short spoken message.") + '</p></div>' +
+          : "Off. Turn on and " + esc(c.clinic) + " can ring this phone with a short spoken message.") + '</p></div></div>' +
         '<button class="switch' + (on ? " on" : "") + '" id="alert-switch" role="switch" aria-checked="' + on +
           '" aria-labelledby="alert-label" aria-describedby="alert-help"><i></i></button>' +
       '</div></section>';
@@ -240,11 +244,7 @@
       '<h1 class="title" data-speak>Skin sores and sore throats</h1>' +
       '<section class="level ' + u.level + '">' +
         '<div class="level-row">' +
-          '<div class="gauge" aria-hidden="true">' +
-            '<i class="' + (u.level ? "on" : "") + '"></i>' +
-            '<i class="' + (u.level !== "less" ? "on" : "") + '"></i>' +
-            '<i class="' + (u.level === "more" ? "on" : "") + '"></i>' +
-          '</div>' +
+          '<div class="level-icon" aria-hidden="true">' + ICON[u.level] + '</div>' +
           '<div><div class="level-word" data-speak>' + L.word + '.</div>' +
           '<div class="level-sub">for ' + esc(c.name) + ' at this time of year</div></div>' +
         '</div>' +
@@ -258,7 +258,7 @@
       '<section class="card"><h3>How it has been going</h3>' +
         '<p data-speak>' + trend + '</p>' +
         '<div class="dots" role="img" aria-label="Level for each of the last ' + run.length + ' months">' + bars + '</div>' +
-        '<div class="legend"><span><i style="background:var(--more-bg)"></i>More</span><span><i style="background:var(--usual-bg)"></i>About usual</span><span><i style="background:var(--less-bg)"></i>Less</span></div>' +
+        '<div class="legend"><span class="more"><i></i>More than usual</span><span class="usual"><i></i>About usual</span><span class="less"><i></i>Less</span></div>' +
         '<p class="small" style="margin-top:10px">' + visits + ' Each month looks at three months together and compares them with the same months in other years.</p>' +
       '</section>' +
       '<section class="card"><h3>Time of year</h3>' +

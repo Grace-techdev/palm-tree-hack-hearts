@@ -2,7 +2,7 @@
 
 A phone-first page for parents and families: in plain words, is Strep A (skin sores and sore throats) more common than usual in their own community right now, what to look out for, and that their clinic can test in about an hour, so they bring children in early.
 
-Part of the Palm Tree platform: App 1 (`clinics/`, port 5191) is for clinic managers and staff; this app is what the clinic shares with families. Same colour and type tokens as the team dashboard.
+Part of the Palm Tree platform: App 1 (`clinics/`, port 5191) is for clinic managers and staff; this app is what the clinic shares with families. Both use the shared Strep A Connect tokens (warm off-white, teal, terracotta, ochre / green / blue-grey status colours), so they read as one platform.
 
 ## Run
 
