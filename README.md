@@ -23,6 +23,8 @@ For a **remote clinic manager**, or the health team at an **Aboriginal Community
 - **Can we trust the data?** See duplicate messages, communities going quiet, analysers that went silent, and register changes that are not changes in disease.
 - **Write-up:** produce a short update for a community health meeting. Claude drafts it from aggregate facts only, and the page checks every number.
 - **Live feed:** watch analyser results arrive and get an alert when an analyser goes silent for longer than chance would explain.
+- **Plan ahead:** service-level forecasts for the next 3 months (tests, positives, analyser tubes), each with last year's accuracy shown. Written-out rules turn them into suggestions (outreach, tube orders, calls to quiet clinics, extending proven programs) that a named person approves or declines. Nothing is predicted about any person.
+- **How it fits:** the system design. See [`namashworks/DESIGN.md`](namashworks/DESIGN.md). Medicare numbers and IHIs stay inside the clinic; only counts leave it, under the community's rules.
 
 ### Where a person says yes
 

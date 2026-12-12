@@ -13,6 +13,7 @@ cd namashworks
 python pipeline/build_metrics.py      # ../data/*.csv  ->  docs/data/metrics.js
 python pipeline/build_silver.py       # ../data/*.csv + HL7  ->  docs/data/silver.js
 python pipeline/build_gold.py         # ../data HL7  ->  docs/data/feed.js (live replay)
+python pipeline/build_forecast.py     # ../data/*.csv  ->  docs/data/forecast.js (Plan ahead)
 python -m http.server 8765 --directory docs
 ```
 
@@ -118,6 +119,29 @@ Replays the **raw HL7 messages** from 1 Aug to 15 Dec 2025 (1,194 messages) as i
 
 Saltwater Island's long silence from September 2025 shows up as it happens.
 
+## Plan ahead and How it fits: forecasts for services, and the system design
+
+`python pipeline/build_forecast.py` writes `docs/data/forecast.js`. The full design is in [DESIGN.md](DESIGN.md).
+
+**Plan ahead:**
+- Forecasts tests and positives for Jan to Mar 2026, by region, and analyser tests by clinic. These are aggregates only: no person is scored, and no Medicare or other identifier is used.
+- Method: the same months in the last two years, adjusted for the trend, then corrected by last year's median miss. The 80% range comes from a backtest on 2025.
+- Accuracy: across all communities, monthly tests were within about ±10%; single regions ±15% to ±39%. The page shows each region's own figure.
+
+Each forecast feeds a written-out rule that produces a **suggestion** for a named person to approve or decline:
+- extra outreach where a seasonal peak in positives is likely, and only where last year's forecasts were within ±40%
+- analyser tube orders per clinic
+- a call to clinics that have gone quiet
+- extending programs with clear evidence (outreach injection nurses, the clinic recall upgrade)
+
+**How it fits** is the HLD:
+- the clinic (identity, Medicare and IHI stay here)
+- the community governance gateway (aggregation, suppression, identifiers stripped)
+- Strep A Pulse (aggregates only)
+- the people who decide
+
+A table shows what crosses each boundary and what never does. It also explains why predictions are not linked to Medicare cards: the ground rules, the Privacy Act and Healthcare Identifiers Act, and Indigenous Data Sovereignty.
+
 ## Two-minute demo
 
 1. **Overview** (20 s): pick Boab Hill, then All. "A clinic manager sees tests, positivity and days to treatment. The read-out is a draft until they approve it."
@@ -125,6 +149,7 @@ Saltwater Island's long silence from September 2025 shows up as it happens.
 3. **Can we trust the data?** (25 s): "We parsed the raw analyser feed. It had 39 resent duplicates. Bluebush Ridge's analyser was down from March to May. Billabong Point went quiet. No clinic is singled out by chance."
 4. **Write-up** (30 s): paste an AI draft. "This 75% isn't in the data, so it's red and approval is blocked. 'Because of' gets flagged. Fix it, approve it, print it for the community."
 5. **Live feed** (15 s): press Play. "Duplicates caught, silent analysers flagged as it happens."
+6. *(If asked about prediction or Medicare)* **Plan ahead** and **How it fits**: "We predict for services, not people. Medicare and IHI stay inside the clinic. Only counts cross, and only with the community's say."
 
 ## Checks
 
