@@ -107,6 +107,7 @@
         <div class="step"><b>3</b><h2>Who approves this call</h2></div>
         <p class="small">A named clinic person must approve before any family is called.</p>
         <input class="name" id="approver" type="text" placeholder="Your name and role, e.g. Maya Jones, clinic nurse" aria-label="Approved by" autocomplete="off" maxlength="80">
+        <input class="name" id="call-pin" type="password" placeholder="Real phone call PIN (optional, demo only)" aria-label="Real phone call PIN" autocomplete="off" maxlength="20" style="margin-top:8px">
 
         <p class="listening" id="listening"></p>
         <button class="call" id="call" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11.4 11.4 0 0 0 .6 3.6 1 1 0 0 1-.25 1z"/></svg><span id="call-text">Call families</span></button>
@@ -295,6 +296,22 @@
           : "Sent to open tabs in this browser (no relay running) for " + selected.name;
         box.className = "result";
         box.textContent = reach + " at " + time + ". Approved by " + out.alert.approvedBy + ".";
+        const pin = $("call-pin").value.trim();
+        if (pin) {
+          try {
+            const phoned = await fetch("/api/call", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ message: out.alert.message || $("message").value, approvedBy: out.alert.approvedBy, pin })
+            });
+            const result = await phoned.json().catch(() => ({}));
+            box.textContent += phoned.ok
+              ? " Also phoning the signed-up demo phone now."
+              : " Real phone call not placed: " + (result.error || "not available here") + ".";
+          } catch {
+            box.textContent += " Real phone call not placed: the call service is not reachable from here.";
+          }
+        }
         addLog(time + " · " + selected.name + " · approved by " + out.alert.approvedBy + " · " +
           (out.via === "relay" ? out.listeners + " phone(s) rang" : "browser tabs only"));
       } catch (err) {
