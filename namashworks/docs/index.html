@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strep A Pulse: Strep A testing at a glance</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff;
+  --text-primary: #191919; --text-secondary: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --series-1: #257de0; --series-2: #f47230;
+  --series-1-wash: rgba(37,125,224,0.10);
+  --good-text: #006c10; --warn: #fbb315; --critical: #dc3c3d;
+  --accent-wash: #eef5fd;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --series-1: #338ced; --series-2: #e76624; --series-1-wash: rgba(51,140,237,0.14);
+    --good-text: #53c556; --accent-wash: #16263a;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+.viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh;
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 20px 20px 48px; }
+header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { color: var(--text-secondary); font-size: 13px; margin: 2px 0 0; }
+.synthetic { font-size: 12px; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; background: var(--surface-1); }
+.filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin: 18px 0 14px; }
+.filters label { display: flex; flex-direction: column; font-size: 12px; color: var(--text-secondary); gap: 4px; }
+select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); min-width: 220px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.tile .label { font-size: 13px; color: var(--text-secondary); }
+.tile .value { font-size: 30px; font-weight: 600; margin: 2px 0; }
+.tile .delta { font-size: 12px; color: var(--text-secondary); }
+.layout { display: grid; grid-template-columns: 1.55fr 1fr; gap: 12px; margin-top: 12px; }
+.charts { display: grid; gap: 12px; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); margin: 4px 0 2px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.note { font-size: 12px; color: var(--text-secondary); margin: 6px 0 0; }
+.readout p { margin: 0 0 10px; }
+.readout ul { margin: 0 0 10px; padding-left: 18px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 10px; }
+.pill.draft { background: #fff4d6; color: #6b4a00; }
+.pill.ok { background: #e3f6e6; color: #0b5c18; }
+.readout .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+button { font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--series-1); color: #fff; cursor: pointer; }
+button.secondary { background: var(--surface-1); color: var(--text-primary); }
+.approve-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--grid); padding-top: 10px; margin-top: 6px; }
+.approve-row input { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); width: 160px; }
+.trust { margin-top: 12px; }
+.trust ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+.tooltip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.12); display: none; z-index: 10; min-width: 150px; }
+.tooltip .t { color: var(--text-secondary); margin-bottom: 4px; }
+.tooltip .row { display: flex; align-items: center; gap: 6px; }
+.tooltip .row b { font-variant-numeric: tabular-nums; }
+.tooltip .key { width: 12px; height: 2px; border-radius: 1px; display: inline-block; }
+details.table summary { cursor: pointer; font-size: 13px; color: var(--text-secondary); margin-top: 12px; }
+table { border-collapse: collapse; font-size: 12px; width: 100%; margin-top: 8px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--grid); }
+th:first-child, td:first-child { text-align: left; }
+.axis text { fill: var(--text-secondary); font-size: 11px; }
+.tabs { display: flex; gap: 4px; margin-top: 16px; border-bottom: 1px solid var(--grid); }
+.tabs button { background: none; color: var(--text-secondary); border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 12px; font-weight: 600; }
+.tabs button[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--series-1); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.big { font-size: 26px; font-weight: 600; margin: 2px 0; }
+.arrow { color: var(--text-secondary); font-weight: 400; margin: 0 6px; }
+.lead { font-size: 15px; margin: 0 0 6px; }
+.verdict { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.v-good { background: #e3f6e6; color: #0b5c18; }
+.v-none { background: #ececec; color: #3d3d3d; }
+.v-warn { background: #fff4d6; color: #6b4a00; }
+.v-bad { background: #fde5e5; color: #8a1c1c; }
+.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.checks li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; font-size: 14px; }
+.checks .ic { font-weight: 700; }
+.rows { width: 100%; font-size: 13px; }
+.rows td, .rows th { text-align: left; vertical-align: top; }
+.rows td.num, .rows th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+button.link { background: none; color: var(--series-1); border: none; padding: 0; font-size: 13px; text-decoration: underline; }
+tr.sel td { background: var(--accent-wash); }
+.scroll { max-height: 560px; overflow: auto; }
+@media (max-width: 860px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, 1fr); } .layout { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Strep A Pulse</h1>
+      <p class="sub">Strep A testing, results and treatment, month by month. For clinic managers and health service teams.</p>
+    </div>
+    <span class="synthetic">Synthetic data: no real people or communities</span>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+    <button role="tab" data-tab="impact" aria-selected="false">Did the analyser help?</button>
+    <button role="tab" data-tab="trust" aria-selected="false">Can we trust the data?</button>
+  </nav>
+
+  <div class="filters">
+    <label>Area<select id="area"></select></label>
+    <label id="period-wrap">Period<select id="period"></select></label>
+  </div>
+
+  <div id="tab-impact" class="tabpanel" hidden></div>
+  <div id="tab-trust" class="tabpanel" hidden></div>
+
+  <div id="tab-overview" class="tabpanel">
+  <section class="tiles" aria-label="Key figures">
+    <div class="card tile"><div class="label">Strep A tests</div><div class="value" id="t-tests"></div><div class="delta" id="d-tests"></div></div>
+    <div class="card tile"><div class="label">Tests positive</div><div class="value" id="t-pos"></div><div class="delta" id="d-pos"></div></div>
+    <div class="card tile"><div class="label">Days from positive test to treatment (average)</div><div class="value" id="t-days"></div><div class="delta" id="d-days"></div></div>
+    <div class="card tile"><div class="label">Positives treated the same day</div><div class="value" id="t-same"></div><div class="delta" id="d-same"></div></div>
+  </section>
+
+  <div class="layout">
+    <div class="charts">
+      <div class="card chart">
+        <h2>Tests each month</h2>
+        <div class="legend"><span><i style="background:var(--series-1)"></i>Point-of-care analyser</span><span><i style="background:var(--series-2)"></i>Lab culture</span></div>
+        <div id="c-tests"></div>
+        <p class="note" id="n-tests"></p>
+      </div>
+      <div class="card chart">
+        <h2>Share of tests positive</h2>
+        <div id="c-pos"></div>
+      </div>
+      <div class="card chart">
+        <h2>Days from positive test to treatment (average)</h2>
+        <div id="c-days"></div>
+        <p class="note" id="n-rates"></p>
+      </div>
+    </div>
+
+    <div>
+      <section class="card readout" aria-live="polite">
+        <div class="head"><h2>Read-out</h2><span id="status" class="pill draft"></span></div>
+        <div id="readout"></div>
+        <div class="approve-row" id="approve-row"></div>
+      </section>
+      <section class="card trust">
+        <h2>How to read this</h2>
+        <ul>
+          <li>A test's result is the repeat result if the analyser asked for a repeat; if it never gave a valid result, the lab culture result is used.</li>
+          <li>Months are grouped by the clinic's <b>local</b> visit date.</li>
+          <li>Rates are hidden when a month has fewer than <span id="minn"></span> tests (or positives), because a few tests can swing them a lot.</li>
+          <li>This page compares each area with its own past. It does not rank communities.</li>
+          <li>Treatment time counts only positive tests with a treatment recorded. Positives with no treatment recorded are listed separately.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <details class="table card" style="margin-top:12px">
+    <summary>Show the numbers as a table</summary>
+    <div id="table"></div>
+  </details>
+  </div>
+  <p class="note">Data: Hack for Hearts synthetic dataset, Interfuze (CC BY-NC 4.0). Every record is made up. Not for clinical or policy use.</p>
+</div>
+<div class="tooltip" id="tip" role="status"></div>
+</div>
+
+<script src="data/metrics.js"></script>
+<script src="data/silver.js"></script>
+<script>
+"use strict";
+const M = window.METRICS;
+const MIN_N = M.min_n_for_rate;
+const MONTHS = M.months;
+const byId = Object.fromEntries(M.areas.map(a => [a.id, a]));
+const $ = id => document.getElementById(id);
+const fmtInt = n => n.toLocaleString("en-AU");
+const pct = (a, b) => b ? Math.round(100 * a / b) : null;
+const monthName = ym => { const [y, m] = ym.split("-"); return new Date(+y, +m - 1, 1).toLocaleString("en-AU", { month: "short", year: "numeric" }); };
+const longDate = d => new Date(d + "T00:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" });
+
+// ---------- filters ----------
+function el(tag, attrs = {}, text) { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+(function buildFilters() {
+  const s = $("area");
+  s.append(el("option", { value: "ALL" }, `All program communities (${byId.ALL.n_communities})`));
+  const gR = el("optgroup", { label: "Regions" });
+  M.areas.filter(a => a.kind === "region").forEach(a => gR.append(el("option", { value: a.id }, `${a.name} (${a.n_communities} communities)`)));
+  s.append(gR);
+  M.areas.filter(a => a.kind === "region").forEach(r => {
+    const g = el("optgroup", { label: `Communities in ${r.name}` });
+    M.areas.filter(a => a.kind === "community" && a.region_id === r.id).forEach(a => g.append(el("option", { value: a.id }, a.name)));
+    s.append(g);
+  });
+  const years = [...new Set(MONTHS.map(m => m.slice(0, 4)))];
+  const p = $("period");
+  p.append(el("option", { value: "last12" }, `Last 12 months (to ${monthName(MONTHS.at(-1))})`));
+  years.slice().reverse().forEach(y => p.append(el("option", { value: y }, y)));
+  p.append(el("option", { value: "all" }, `All (${monthName(MONTHS[0])} to ${monthName(MONTHS.at(-1))})`));
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (byId[q.get("area")]) s.value = q.get("area");
+  if (q.get("period")) p.value = q.get("period");
+  s.onchange = p.onchange = render;
+  $("minn").textContent = MIN_N;
+})();
+
+function periodIdx(p) {
+  if (p === "all") return MONTHS.map((_, i) => i);
+  if (p === "last12") return MONTHS.map((_, i) => i).slice(-12);
+  return MONTHS.map((m, i) => m.startsWith(p) ? i : -1).filter(i => i >= 0);
+}
+function priorIdx(idx) { // same months one year earlier, if they exist
+  const out = idx.map(i => i - 12);
+  return out.every(i => i >= 0) ? out : null;
+}
+function sum(area, key, idx) { return idx.reduce((s, i) => s + area.m[key][i], 0); }
+function stats(area, idx) {
+  const s = k => sum(area, k, idx);
+  const r = { tests: s("tests"), poct: s("poct"), lab: s("lab"), valid: s("valid"), pos: s("pos"), treated: s("pos_treated"),
+    untreated: s("pos_untreated"), days: s("pos_days"), same: s("pos_same_day"), visits: s("visits"),
+    pos_poct: s("pos_poct_treated"), days_poct: s("pos_poct_days"), pos_lab: s("pos_lab_treated"), days_lab: s("pos_lab_days") };
+  r.posRate = r.valid >= MIN_N ? 100 * r.pos / r.valid : null;
+  r.avgDays = r.treated >= MIN_N ? r.days / r.treated : null;
+  r.sameRate = r.treated >= MIN_N ? 100 * r.same / r.treated : null;
+  r.poctShare = r.tests ? 100 * r.poct / r.tests : null;
+  return r;
+}
+
+// ---------- read-out (plain English, built only from the numbers above) ----------
+function areaLabel(a) { return a.kind === "all" ? "the program communities" : a.kind === "region" ? a.name : a.name; }
+function periodLabel(p) { return p === "all" ? `from ${monthName(MONTHS[0])} to ${monthName(MONTHS.at(-1))}` : p === "last12" ? "in the last 12 months" : `in ${p}`; }
+function change(cur, prev, unit) {
+  if (cur == null || prev == null) return null;
+  // compare the numbers as the reader sees them, so "55% to 68%" reads as 13 points
+  if (unit === "%") { cur = Math.round(cur); prev = Math.round(prev); }
+  if (unit === "days") { cur = +cur.toFixed(1); prev = +prev.toFixed(1); }
+  const d = cur - prev;
+  return { d, text: unit === "%" ? `${Math.abs(Math.round(d))} percentage points` : unit === "days" ? `${Math.abs(d).toFixed(1)} days` : `${Math.abs(Math.round(100 * d / prev))}%` };
+}
+function readout(area, p, idx, cur, prev) {
+  const box = $("readout"); box.replaceChildren();
+  const P = t => box.append(el("p", {}, t));
+  if (!cur.tests) { P(`No Strep A tests are recorded for ${areaLabel(area)} ${periodLabel(p)}.`); return; }
+  const where = areaLabel(area);
+  const how = cur.poct === 0 ? "All of them were sent to the lab." : cur.lab === 0 ? "All of them were run on the point-of-care analyser." :
+    `${Math.round(cur.poctShare)}% were run on the point-of-care analyser and the rest were sent to the lab.`;
+  P(`${cap(periodLabel(p))}, ${where} recorded ${fmtInt(cur.tests)} Strep A tests. ${how}`);
+  if (cur.posRate != null) {
+    let t = `${Math.round(cur.posRate)}% of tests were positive (${fmtInt(cur.pos)} tests).`;
+    if (cur.avgDays != null) t += ` Positive results were treated ${cur.avgDays.toFixed(1)} days after the test on average, and ${Math.round(cur.sameRate)}% were treated the same day.`;
+    P(t);
+  } else P(`There are too few tests to give a reliable share positive (fewer than ${MIN_N}).`);
+  if (cur.pos_poct >= MIN_N && cur.pos_lab >= MIN_N)
+    P(`Positives found by the point-of-care analyser were treated after ${(cur.days_poct / cur.pos_poct).toFixed(1)} days on average, compared with ${(cur.days_lab / cur.pos_lab).toFixed(1)} days when the swab went to the lab.`);
+  if (area.kind === "community") {
+    P(area.poct_start ? `The point-of-care analyser started here on ${longDate(area.poct_start)}.` : `This community does not have the point-of-care analyser yet; all tests go to the lab.`);
+  }
+  if (prev) {
+    const parts = [];
+    const ct = change(cur.tests, prev.tests);
+    if (ct && prev.tests >= MIN_N) parts.push(`testing ${ct.d >= 0 ? "rose" : "fell"} by ${ct.text} (${fmtInt(prev.tests)} to ${fmtInt(cur.tests)} tests)`);
+    const cd = change(cur.avgDays, prev.avgDays, "days");
+    if (cd && Math.abs(cd.d) >= 0.1) parts.push(`time to treatment ${cd.d < 0 ? "shortened" : "lengthened"} by ${cd.text}`);
+    if (parts.length) P(`Compared with the same months a year earlier, ${parts.join(" and ")}.`);
+  }
+  const acts = [];
+  if (cur.untreated) acts.push(`${fmtInt(cur.untreated)} positive test${cur.untreated > 1 ? "s have" : " has"} no treatment recorded. Check whether treatment was given and not entered, or whether follow-up is still needed.`);
+  if (idx.includes(MONTHS.length - 1) && M.last_month_partial) acts.push(`${monthName(MONTHS.at(-1))} is a part month: data runs to ${longDate(M.data_through)}.`);
+  const thin = idx.filter(i => area.m.tests[i] < MIN_N).length;
+  if (thin) acts.push(`${thin} of the ${idx.length} months had fewer than ${MIN_N} tests, so their rates are not charted.`);
+  if (acts.length) { box.append(el("p", {}, "Things to check:")); const ul = el("ul"); acts.forEach(a => ul.append(el("li", {}, a))); box.append(ul); }
+}
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
+// ---------- approval (a person says yes before the read-out is shared) ----------
+function approvalKey(areaId, p) { return `strep-pulse-approval:${areaId}:${p}:${M.data_through}`; }
+function renderApproval(areaId, p) {
+  const row = $("approve-row"); row.replaceChildren();
+  const saved = JSON.parse(localStorage.getItem(approvalKey(areaId, p)) || "null");
+  const st = $("status");
+  if (saved) {
+    st.className = "pill ok"; st.textContent = "Approved";
+    row.append(el("span", { class: "note" }, `Checked and approved by ${saved.by} on ${new Date(saved.at).toLocaleString("en-AU")}. Approved read-outs can be shared outside the clinic.`));
+    const b = el("button", { class: "secondary" }, "Withdraw approval"); b.onclick = () => { localStorage.removeItem(approvalKey(areaId, p)); renderApproval(areaId, p); };
+    row.append(b);
+  } else {
+    st.className = "pill draft"; st.textContent = "Draft: not yet checked";
+    const inp = el("input", { placeholder: "Your name or role", "aria-label": "Your name or role" });
+    const b = el("button", {}, "I have checked this: approve");
+    b.onclick = () => { const by = inp.value.trim(); if (!by) { inp.focus(); return; } localStorage.setItem(approvalKey(areaId, p), JSON.stringify({ by, at: Date.now() })); renderApproval(areaId, p); };
+    row.append(inp, b);
+    row.append(el("span", { class: "note" }, "A clinic manager checks the read-out against the charts before it leaves the clinic."));
+  }
+}
+
+// ---------- charts (plain SVG; no external libraries so it runs offline) ----------
+const NS = "http://www.w3.org/2000/svg";
+function S(tag, attrs = {}) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+const tip = $("tip");
+function showTip(evt, title, rows) {
+  tip.replaceChildren(el("div", { class: "t" }, title));
+  rows.forEach(([color, label, value]) => {
+    const r = el("div", { class: "row" });
+    if (color) { const k = el("span", { class: "key" }); k.style.background = color; r.append(k); }
+    r.append(el("b", {}, value), el("span", {}, label)); tip.append(r);
+  });
+  tip.style.display = "block";
+  const x = Math.min(evt.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + "px"; tip.style.top = (evt.clientY + 14) + "px";
+}
+function hideTip() { tip.style.display = "none"; }
+function countStep(v) { // smallest whole step of 1, 2, 2.5 (from 25 up) or 5 times a power of ten that is >= v
+  let p = 1; while (p * 10 < v) p *= 10;
+  for (const k of p === 1 ? [1, 2, 3, 4, 5, 10] : [1, 2, 2.5, 5, 10]) { const s = k * p; if (s >= v && Number.isInteger(s)) return s; }
+  return 10 * p;
+}
+function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); const n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
+
+function frame(container, idx, yMax, yFmt, refs, nTicks = 4) {
+  const W = Math.max(320, container.clientWidth || 640), H = 190, L = 40, R = 12, T = 12, B = 26;
+  const svg = S("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  const pw = W - L - R, ph = H - T - B, n = idx.length, band = pw / n;
+  const x = j => L + band * (j + 0.5), y = v => T + ph - (v / yMax) * ph;
+  const g = S("g", { class: "axis" });
+  for (let k = 0; k <= nTicks; k++) {
+    const v = yMax * k / nTicks, yy = y(v);
+    g.append(S("line", { x1: L, x2: W - R, y1: yy, y2: yy, stroke: k ? "var(--grid)" : "var(--axis)", "stroke-width": 1 }));
+    const t = S("text", { x: L - 6, y: yy + 4, "text-anchor": "end" }); t.textContent = yFmt(v); g.append(t);
+  }
+  const step = n > 24 ? 6 : n > 12 ? 3 : 1;
+  idx.forEach((i, j) => { if (j % step === 0 || n <= 12) { const t = S("text", { x: x(j), y: H - 8, "text-anchor": "middle" }); t.textContent = n <= 12 ? monthName(MONTHS[i]).split(" ")[0] : monthName(MONTHS[i]); g.append(t); } });
+  svg.append(g);
+  (refs || []).forEach(rf => {
+    const j = idx.indexOf(MONTHS.indexOf(rf.month)); if (j < 0) return;
+    const xx = L + band * j;
+    svg.append(S("line", { x1: xx, x2: xx, y1: T, y2: T + ph, stroke: "var(--text-secondary)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }));
+    const t = S("text", { x: xx + 4, y: T + 10, fill: "var(--text-secondary)", "font-size": 11 }); t.textContent = rf.label; svg.append(t);
+  });
+  container.replaceChildren(svg);
+  return { svg, x, y, band, L, T, ph, W, R };
+}
+
+function stackedColumns(container, area, idx, refs) {
+  const a = idx.map(i => area.m.poct[i]), b = idx.map(i => area.m.lab[i]);
+  const peak = Math.max(1, ...a.map((v, j) => v + b[j]));
+  // 3 to 5 whole-number ticks, whichever gives the tightest top
+  const [yMax, nTicks] = [3, 4, 5].map(n => [n * countStep(peak / n), n]).sort((p, q) => p[0] - q[0] || p[1] - q[1])[0];
+  const f = frame(container, idx, yMax, v => fmtInt(Math.round(v)), refs, nTicks);
+  const w = Math.min(24, f.band * 0.7), r = Math.min(4, w / 2);
+  idx.forEach((i, j) => {
+    const g = S("g", { tabindex: 0 }); const cx = f.x(j);
+    const y0 = f.y(0), yA = f.y(a[j]), yB = f.y(a[j] + b[j]);
+    // bottom segment: PoCT (square at baseline); top segment: lab with rounded data-end; 2px surface gap between
+    const top = b[j] > 0 ? "lab" : "poct";
+    if (a[j] > 0) g.append(segPath(cx - w / 2, yA, w, y0 - yA, top === "poct" ? r : 0, "var(--series-1)"));
+    if (b[j] > 0) { const gap = a[j] > 0 ? 2 : 0; g.append(segPath(cx - w / 2, yB, w, Math.max(0, yA - yB - gap), r, "var(--series-2)")); }
+    g.append(S("rect", { x: cx - f.band / 2, y: f.T, width: f.band, height: f.ph, fill: "transparent" }));
+    const tipRows = () => [["var(--series-1)", "point-of-care", fmtInt(a[j])], ["var(--series-2)", "lab culture", fmtInt(b[j])], [null, "total", fmtInt(a[j] + b[j])]];
+    g.addEventListener("pointermove", e => showTip(e, monthName(MONTHS[i]), tipRows()));
+    g.addEventListener("pointerleave", hideTip);
+    g.addEventListener("focus", () => { const bb = g.getBoundingClientRect(); showTip({ clientX: bb.right, clientY: bb.top }, monthName(MONTHS[i]), tipRows()); });
+    g.addEventListener("blur", hideTip);
+    f.svg.append(g);
+  });
+}
+function segPath(x, y, w, h, r, fill) {
+  if (h <= 0) return S("g");
+  r = Math.min(r, h);
+  const d = `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`;
+  return S("path", { d, fill });
+}
+
+function lineChart(container, idx, values, ns, opts) {
+  // values[j] may be null (hidden because n is too small)
+  if (values.every(v => v == null)) {
+    container.replaceChildren(el("p", { class: "note" }, `Too few ${opts.nLabel} in any single month (fewer than ${MIN_N}) to chart month by month. The figures above cover the whole period, and the table has each month's counts.`));
+    return;
+  }
+  const yMax = opts.yMax ?? niceMax(Math.max(1, ...values.filter(v => v != null)) * 1.1);
+  const f = frame(container, idx, yMax, opts.yFmt, opts.refs);
+  let d = "", area = "", started = false, segStart = null;
+  const pts = [];
+  values.forEach((v, j) => {
+    if (v == null) { if (started) { area += `L${f.x(j - 1)},${f.y(0)}Z`; } started = false; return; }
+    const X = f.x(j), Y = f.y(v); pts.push([X, Y, j]);
+    if (!started) { d += `M${X},${Y}`; area += `M${X},${f.y(0)}L${X},${Y}`; started = true; } else { d += `L${X},${Y}`; area += `L${X},${Y}`; }
+  });
+  if (started) { const lastJ = pts.at(-1)[2]; area += `L${f.x(lastJ)},${f.y(0)}Z`; }
+  f.svg.append(S("path", { d: area, fill: "var(--series-1-wash)" }));
+  f.svg.append(S("path", { d, fill: "none", stroke: "var(--series-1)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  // singletons (a point with no neighbours) need a dot to be visible
+  pts.forEach(([X, Y, j]) => { const lone = (j === 0 || values[j - 1] == null) && (j === values.length - 1 || values[j + 1] == null); if (lone) f.svg.append(S("circle", { cx: X, cy: Y, r: 4, fill: "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 2 })); });
+  // end label on the last point
+  if (pts.length) { const [X, Y, j] = pts.at(-1); f.svg.append(S("circle", { cx: X, cy: Y, r: 4, fill: "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 2 })); }
+  // crosshair hover
+  const cross = S("line", { y1: f.T, y2: f.T + f.ph, stroke: "var(--axis)", "stroke-width": 1, visibility: "hidden" });
+  const dot = S("circle", { r: 4, fill: "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 2, visibility: "hidden" });
+  f.svg.append(cross, dot);
+  const hit = S("rect", { x: f.L, y: f.T, width: f.W - f.L - f.R, height: f.ph, fill: "transparent", tabindex: 0 });
+  f.svg.append(hit);
+  const at = (j, e) => {
+    j = Math.max(0, Math.min(idx.length - 1, j));
+    const X = f.x(j); cross.setAttribute("x1", X); cross.setAttribute("x2", X); cross.setAttribute("visibility", "visible");
+    const v = values[j];
+    if (v != null) { dot.setAttribute("cx", X); dot.setAttribute("cy", f.y(v)); dot.setAttribute("visibility", "visible"); } else dot.setAttribute("visibility", "hidden");
+    showTip(e, monthName(MONTHS[idx[j]]), [["var(--series-1)", opts.label, v == null ? "not shown" : opts.fmt(v)], [null, opts.nLabel, fmtInt(ns[j])]]);
+  };
+  let cur = idx.length - 1;
+  hit.addEventListener("pointermove", e => { const r = f.svg.getBoundingClientRect(); const sx = (e.clientX - r.left) * (f.W / r.width); cur = Math.floor((sx - f.L) / f.band); at(cur, e); });
+  hit.addEventListener("pointerleave", () => { hideTip(); cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); });
+  hit.addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { cur += e.key === "ArrowLeft" ? -1 : 1; cur = Math.max(0, Math.min(idx.length - 1, cur)); const bb = hit.getBoundingClientRect(); at(cur, { clientX: bb.left + bb.width * (cur + .5) / idx.length, clientY: bb.top }); e.preventDefault(); } });
+  hit.addEventListener("blur", () => { hideTip(); cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); });
+}
+
+function table(area, idx) {
+  const t = el("table"); const h = el("tr");
+  ["Month", "Tests", "Point-of-care", "Lab", "Positive", "% positive", "Positives treated", "Avg days to treatment", "Treated same day", "No treatment recorded"].forEach(c => h.append(el("th", {}, c)));
+  t.append(h);
+  idx.forEach(i => {
+    const m = k => area.m[k][i]; const r = el("tr");
+    [monthName(MONTHS[i]) + (i === MONTHS.length - 1 && M.last_month_partial ? " (part)" : ""), fmtInt(m("tests")), fmtInt(m("poct")), fmtInt(m("lab")), fmtInt(m("pos")),
+      m("valid") >= MIN_N ? Math.round(100 * m("pos") / m("valid")) + "%" : "–", fmtInt(m("pos_treated")),
+      m("pos_treated") >= MIN_N ? (m("pos_days") / m("pos_treated")).toFixed(1) : "–", m("pos_treated") >= MIN_N ? Math.round(100 * m("pos_same_day") / m("pos_treated")) + "%" : "–", fmtInt(m("pos_untreated"))]
+      .forEach(v => r.append(el("td", {}, v)));
+    t.append(r);
+  });
+  $("table").replaceChildren(t);
+}
+
+function tile(id, value, deltaId, ch, goodWhenDown, unit) {
+  $(id).textContent = value;
+  const d = $(deltaId);
+  if (!ch) { d.textContent = "No comparison with the year before"; d.style.color = ""; return; }
+  const arrow = ch.d === 0 ? "No change" : (ch.d > 0 ? "▲ " : "▼ ") + ch.text;
+  d.textContent = `${arrow} on the same months a year earlier`;
+  d.style.color = "";
+}
+
+function render() {
+  const area = byId[$("area").value], p = $("period").value;
+  history.replaceState(null, "", `#tab=${window.TAB || "overview"}&area=${area.id}&period=${p}`);
+  if (window.renderSilver) window.renderSilver(area);
+  const idx = periodIdx(p), pi = priorIdx(idx);
+  const cur = stats(area, idx), prev = pi ? stats(area, pi) : null;
+
+  tile("t-tests", fmtInt(cur.tests), "d-tests", prev && prev.tests >= MIN_N ? change(cur.tests, prev.tests) : null);
+  tile("t-pos", cur.posRate == null ? "–" : Math.round(cur.posRate) + "%", "d-pos", prev ? change(cur.posRate, prev.posRate, "%") : null);
+  tile("t-days", cur.avgDays == null ? "–" : cur.avgDays.toFixed(1), "d-days", prev ? change(cur.avgDays, prev.avgDays, "days") : null);
+  tile("t-same", cur.sameRate == null ? "–" : Math.round(cur.sameRate) + "%", "d-same", prev ? change(cur.sameRate, prev.sameRate, "%") : null);
+
+  const refs = area.kind === "community" && area.poct_start ? [{ month: area.poct_start.slice(0, 7), label: "Analyser starts" }] : [];
+  stackedColumns($("c-tests"), area, idx, refs);
+  const nT = area.kind === "community" ? "" : `The point-of-care analyser reached ${area.poct_starts.length} of ${area.n_communities} communities here, one at a time, between ${monthName(area.poct_starts[0]?.slice(0, 7) || MONTHS[0])} and ${monthName(area.poct_starts.at(-1)?.slice(0, 7) || MONTHS[0])}.`;
+  $("n-tests").textContent = (area.kind !== "community" && !area.poct_starts.length) ? "No community here has the point-of-care analyser yet." : nT;
+  const pos = idx.map(i => area.m.valid[i] >= MIN_N ? 100 * area.m.pos[i] / area.m.valid[i] : null);
+  lineChart($("c-pos"), idx, pos, idx.map(i => area.m.valid[i]), { yMax: 100, yFmt: v => Math.round(v) + "%", fmt: v => Math.round(v) + "%", label: "positive", nLabel: "tests with a result", refs });
+  const days = idx.map(i => area.m.pos_treated[i] >= MIN_N ? area.m.pos_days[i] / area.m.pos_treated[i] : null);
+  lineChart($("c-days"), idx, days, idx.map(i => area.m.pos_treated[i]), { yFmt: v => (v % 1 ? v.toFixed(1) : String(v)), fmt: v => v.toFixed(1) + " days", label: "average", nLabel: "positives treated", refs });
+  const hidden = idx.filter(i => area.m.valid[i] < MIN_N || area.m.pos_treated[i] < MIN_N).length;
+  $("n-rates").textContent = (hidden ? `${hidden} month${hidden > 1 ? "s" : ""} not plotted (fewer than ${MIN_N} tests or treated positives). ` : "") +
+    (M.last_month_partial && idx.includes(MONTHS.length - 1) ? `${monthName(MONTHS.at(-1))} is a part month (data to ${longDate(M.data_through)}).` : "");
+
+  readout(area, p, idx, cur, prev);
+  renderApproval(area.id, p);
+  table(area, idx);
+}
+window.addEventListener("hashchange", () => {
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (window.setTab && q.get("tab")) window.TAB = q.get("tab");
+  if (byId[q.get("area")] && q.get("area") !== $("area").value) $("area").value = q.get("area");
+  if (q.get("period") && q.get("period") !== $("period").value) $("period").value = q.get("period");
+  render();
+});
+let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+</script>
+<script src="silver-ui.js"></script>
+</body>
+</html>
