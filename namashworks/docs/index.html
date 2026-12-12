@@ -321,9 +321,10 @@ function readout(area, p, idx, cur, prev) {
     if (parts.length) P(`Compared with the same months a year earlier, ${parts.join(" and ")}.`);
   }
   const acts = [];
-  if (cur.untreated) acts.push(`${cnt(area, cur.untreated)} positive test${cur.untreated > 1 ? "s have" : " has"} no treatment recorded. Check whether treatment was given and not entered, or whether follow-up is still needed.`);
+  const small = n => area.kind === "community" && n > 0 && n < MIN_N;
+  if (cur.untreated) acts.push(`${small(cur.untreated) ? `Fewer than ${MIN_N} positive tests have` : `${fmtInt(cur.untreated)} positive test${cur.untreated > 1 ? "s have" : " has"}`} no treatment recorded. Check whether treatment was given and not entered, or whether follow-up is still needed.`);
   if (idx.includes(MONTHS.length - 1) && M.last_month_partial) acts.push(`${monthName(MONTHS.at(-1))} is a part month: data runs to ${longDate(M.data_through)}.`);
-  if (cur.fuContra) acts.push(`Follow-up is recorded as done for ${cnt(area, cur.fuDone)} tests, but ${cnt(area, cur.fuContra)} of these have a comment saying the person moved or could not be found. Counting only clear records, ${cnt(area, cur.fuDone - cur.fuContra)} were followed up.`);
+  if (cur.fuContra) acts.push(`Follow-up is recorded as done for ${cnt(area, cur.fuDone)} tests, but ${cnt(area, cur.fuContra)} of these ${cur.fuContra === 1 ? "has" : "have"} a comment saying the person moved or could not be found. Counting only clear records, ${cnt(area, cur.fuDone - cur.fuContra)} were followed up.`);
   const thin = idx.filter(i => area.m.tests[i] < MIN_N).length;
   if (thin) acts.push(`${thin} of the ${idx.length} months had fewer than ${MIN_N} tests, so their rates are not charted.`);
   if (acts.length) { box.append(el("p", {}, "Things to check:")); const ul = el("ul"); acts.forEach(a => ul.append(el("li", {}, a))); box.append(ul); }
