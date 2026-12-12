@@ -4,7 +4,7 @@
 
 > **Synthetic data.** Every record is from the Hack for Hearts synthetic dataset (Interfuze, CC BY-NC 4.0). No real people, clinics or communities. The page says so on every screen.
 
-This is Palm Tree's second, separate take on the Bronze brief, made to compare with the team's [Strep A Pulse](../namashworks/README.md). It shares the cleaned data and the data rules, not the design or code.
+It works as one product with **Double Check** (`doublecheck/` on branch `grace/double-check`), which checks every analyser result twice before anyone reads the numbers. The monthly order for the clinic manager or ACCHO data lead is: **check the data in Double Check → read this dashboard → approve the read-out → share.**
 
 ![Hero: the clock](docs/screenshot-hero.png)
 
@@ -34,15 +34,49 @@ python3 gowild/build_data.py
    - Tests and share positive over time, by month or quarter, with the analyser's arrival marked, the July–September dip shaded and December 2025 marked partial.
    - When treatment was given after a positive result (same day, 1–2 days, 3+ days), over time.
    - Before and after the analyser, each community against its own months before it arrived (pooled for the program and regions, never compared with each other).
-4. **Plain-English read-out with an approval step.** A template writes a short read-out for the community health meeting. It starts as a **Draft**. Every number in it is read from the data file, and ticking "Show where each number comes from" shows the field it came from. A named clinic manager (or ACCHO health team lead) ticks that they have read it against the charts and approves it. Only then do Print and Copy unlock. Approval is tied to this community, this period and this data extract, and is kept only on this device.
+4. **Plain-English read-out with an approval step.** The approval is locked until the data for this community and period has been checked in Double Check ("Data not yet checked for this period", with a **Check this month's data** button). A template writes a short read-out for the community health meeting. It starts as a **Draft**. Every number in it is read from the data file, and ticking "Show where each number comes from" shows the field it came from. A named clinic manager (or ACCHO health team lead) ticks that they have read it against the charts and approves it. Only then do Print and Copy unlock. Approval is tied to this community, this period and this data extract, and is kept only on this device.
 
-**Demo keys:** `1` to `4` jump to the four sections, `P` plays the rollout, `R` replays the clock. `?scope=C001` opens a community straight away; `?still=1` turns the motion off.
+Each headline number has a small two-half **checked badge**. Click it to see what the number went through, with real counts for the selected community and period (resent HL7 messages merged, same-day duplicate visits removed, repeat results used, tests with no valid result left out, analyser vs lab culture agreement, UTC vs clinic local date). The left half is the automatic checks; the right half turns the same colour once a person has confirmed the data in Double Check.
+
+**Demo keys:** `T` marks the data as checked (or unchecks it), so the demo never depends on Double Check running. `1` to `4` jump to the four sections, `P` plays the rollout, `R` replays the clock. `?scope=C001` opens a community straight away; `?still=1` turns the motion off.
 
 | The rollout map | A community against its own history |
 |---|---|
 | ![Rollout map](docs/screenshot-map.png) | ![Community view](docs/screenshot-story.png) |
 
 ![Read-out with the approval step](docs/screenshot-readout.png)
+
+## Linking with Double Check (URL contract)
+
+**Out, to Double Check.** "Check this month's data" opens:
+
+```
+http://localhost:5187/?scope=<scope>&period=<from>_<to>&return=<this page's address>
+```
+
+- `scope`: `ALL` (whole program), a region id (`R01`) or a community id (`C001`).
+- `period`: first and last month of the read-out period, `YYYY-MM_YYYY-MM`. Today that is `2025-09_2025-11` (Sep–Nov 2025) or `2024-12_2025-11` (Dec 2024–Nov 2025).
+- `return`: where to send the user back, for example `http://localhost:8796/`.
+
+**Back, from Double Check.** After a person confirms the checks, link to:
+
+```
+<return>?scope=<scope>&period=<from>_<to>&trust=confirmed&trustBy=<name>&trustDate=<YYYY-MM-DD>
+```
+
+for example `http://localhost:8796/?scope=C001&period=2025-09_2025-11&trust=confirmed&trustBy=Sam%20Lee&trustDate=2025-12-12`.
+
+The dashboard then shows "Data checked by <name> on <date>" for that scope and period and unlocks the approval. A single month (`period=2025-11`) is also accepted and applies to the read-out period that contains it. The name is trimmed to 60 characters of letters, digits and basic punctuation; the trust parameters are removed from the address bar once read. The data check is stored on this device per scope and period, and undoing it also withdraws that read-out's approval.
+
+## Shared look
+
+Colour and type tokens are in `site/tokens.css` (CSS custom properties, loaded before `style.css`). Double Check copies the same values so the two apps read as one product. Point-of-care is always `--analyser` (teal), lab culture always `--lab` (amber), and `--checked` / `--unchecked` colour the two halves of the checked badge.
+
+## Same numbers as Double Check and `docs/data-quality.md`
+
+`build_data.py` asserts the shared figures on every build, so a change in the data fails loudly: 11,502 tests after removing 7 tests on same-day duplicate visits; 1,803 analyser tests also cultured, 1,746 (96.8%) agreeing; 278 failed first runs; 30 tests never valid; 39 resent HL7 messages; 716 runs whose UTC date differs from the clinic local date.
+
+One difference we keep on purpose: **5,921 analyser tests here, 5,922 in Double Check.** One analyser test sits on a same-day duplicate visit. The dashboard leaves it out (rule 1: count visits once); Double Check counts every analyser result, because it is checking the machine's output, not counting visits. Months match: Double Check groups runs by clinic local analysis date and the dashboard by visit date, and every run falls on its visit date once converted to local time.
 
 ## What is real and what is computed
 
@@ -53,6 +87,8 @@ python3 gowild/build_data.py
 | Australia outline | Hand-simplified backdrop in `site/australia.js`, not an accurate coastline |
 | Read-out wording | A fixed template in `site/app.js`. No AI model is called. Numbers are slotted in from `site/data.js` |
 | Approval name and time | Typed by the user in the browser and stored in `localStorage` only |
+| "Data checked by" name and date | From Double Check's return link (or the demo switch), stored in `localStorage` only |
+| Check counts behind the badges | Counted by `build_data.py` per scope and period, from the cleaned tables and the raw HL7 file; under 5 shown as "<5" |
 
 ## Data rules applied
 
@@ -77,6 +113,7 @@ python3 gowild/build_data.py
 | Path | What it is |
 |---|---|
 | `build_data.py` | Reads `data/clean/`, applies the rules above, writes `site/data.js` |
+| `site/tokens.css` | Colour and type tokens shared with Double Check |
 | `site/index.html`, `site/style.css`, `site/app.js` | The page: plain HTML, CSS and JavaScript, system fonts, hand-drawn SVG charts |
 | `site/australia.js` | Simplified outline used behind the map |
 | `site/data.js` | Generated aggregates (committed so the page runs straight away) |

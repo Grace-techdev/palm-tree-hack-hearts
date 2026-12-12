@@ -334,7 +334,11 @@
     const t = w.ttt_all, tl = ly.ttt_all;
     k.push(["Positives treated same day", isNum(t.same_day_pct) ? t.same_day_pct : "–", isNum(t.same_day_pct) ? "%" : "", (isNum(t.same_day) ? fmtCount(t.same_day) + " of " + fmtCount(t.treated) + " treated positives" : "small numbers hidden"), "Same months last year: " + (isNum(tl.same_day_pct) ? tl.same_day_pct + "%" : "–") + (compareWords(t.same_day_pct, tl.same_day_pct, "pts") ? " · " + compareWords(t.same_day_pct, tl.same_day_pct, "pts") : ""), "k-treat"]);
     $("kpis").innerHTML = k.map(([h, v, u, sub, lyTxt, cls]) =>
-      '<div class="kpi ' + cls + '"><h4>' + h + '</h4><div class="v" data-v="' + v + '">' + v + (u ? "<small>" + u + "</small>" : "") + '</div><div class="sub">' + sub + '</div><div class="ly">' + lyTxt + "</div></div>").join("");
+      '<div class="kpi ' + cls + '"><h4>' + h + '</h4><div class="vrow"><div class="v" data-v="' + v + '">' + v + (u ? "<small>" + u + "</small>" : "") + '</div><button type="button" class="chk" aria-label="What this number went through" title="What this number went through"><span class="capsule"><i></i><i></i></span></button></div><div class="sub">' + sub + '</div><div class="ly">' + lyTxt + "</div></div>").join("");
+    document.querySelectorAll(".kpi .chk").forEach((b, i) => {
+      b.dataset.kpi = i;
+      b.addEventListener("click", (e) => { e.stopPropagation(); openChecks(b); });
+    });
     document.querySelectorAll(".kpi .v").forEach((n) => {
       const raw = n.dataset.v.replace(/,/g, "");
       if (/^\d+(\.\d+)?$/.test(raw)) {
@@ -704,31 +708,127 @@
     renderApproval(ok === checks.length);
   }
 
+  // ---------- data check (Double Check) gate ---------------------------------
+  // URL contract, both ways:
+  //   out:  http://localhost:5187/?scope=C001&period=2025-09_2025-11&return=<this page>
+  //   back: <this page>?scope=C001&period=2025-09_2025-11&trust=confirmed&trustBy=<name>&trustDate=<YYYY-MM-DD>
+  const DOUBLE_CHECK_URL = "http://localhost:5187/";
+  const periodOf = (win) => META.windows[win][0] + "_" + META.windows[win][1];
+  const trustKey = (scope, win) => "hnd-trust:" + (scope || state.scope) + ":" + (win || state.win);
+  function getTrust() {
+    try { return JSON.parse(localStorage.getItem(trustKey()) || "null"); } catch (e) { return null; }
+  }
+  function setTrust(rec) {
+    localStorage.setItem(trustKey(), JSON.stringify(rec));
+    renderAll();
+  }
+  function clearTrust() {
+    localStorage.removeItem(trustKey());
+    localStorage.removeItem(approvalKey()); // an approval rests on the data check
+    renderAll();
+  }
+  function demoTrust() {
+    if (getTrust()) return clearTrust();
+    setTrust({ by: "Demo data lead", date: new Date().toISOString().slice(0, 10), demo: true });
+  }
+  function windowForPeriod(p) {
+    if (!p) return null;
+    for (const w of ["last3", "last12"]) if (periodOf(w) === p) return w;
+    const m = p.slice(0, 7); // a single month, or the start of another range
+    for (const w of ["last3", "last12"]) if (m >= META.windows[w][0] && m <= META.windows[w][1]) return w;
+    return null;
+  }
+  function trustText(t) {
+    return "Data checked by " + t.by + " on " + t.date + (t.demo ? " (demo switch)" : "");
+  }
+  function renderTrust() {
+    const t = getTrust();
+    const ret = location.origin + location.pathname;
+    $("checkLink").href = DOUBLE_CHECK_URL + "?scope=" + encodeURIComponent(state.scope) + "&period=" + periodOf(state.win) + "&return=" + encodeURIComponent(ret);
+    $("trustOff").hidden = !!t;
+    $("trustOn").hidden = !t;
+    $("trustChip").classList.toggle("on", !!t);
+    $("trustChip").querySelector(".capsule").classList.toggle("on", !!t);
+    $("trustChipText").textContent = t ? "Data checked" : "Data not yet checked";
+    if (t) $("trustOnText").textContent = trustText(t) + ".";
+    $("trustStepText").textContent = t ? trustText(t) + "." : "Not yet: confirm this period's data checks in Double Check first.";
+    document.querySelectorAll(".chk .capsule").forEach((c) => c.classList.toggle("on", !!t));
+    return t;
+  }
+
+  let numbersTraced = false;
   function renderApproval(checked) {
-    const saved = JSON.parse(localStorage.getItem(approvalKey()) || "null");
+    if (checked !== undefined) numbersTraced = checked;
+    const trust = renderTrust();
+    const saved = trust ? JSON.parse(localStorage.getItem(approvalKey()) || "null") : null;
     const steps = document.querySelectorAll("#steps li");
     steps.forEach((li) => li.classList.remove("done", "current"));
-    steps[0].classList.add("done");
-    if (checked) steps[1].classList.add("done");
+    if (trust) steps[0].classList.add("done"); else steps[0].classList.add("current");
+    steps[1].classList.add("done");
+    if (numbersTraced) steps[2].classList.add("done");
     const stamp = $("stamp");
+    const box = $("approveBox");
+    box.classList.toggle("locked", !trust);
+    box.querySelectorAll("input, select").forEach((i) => (i.disabled = !trust));
     if (saved) {
-      steps[2].classList.add("done");
       steps[3].classList.add("done");
+      steps[4].classList.add("done");
       stamp.textContent = "Approved";
       stamp.classList.add("approved");
-      $("approveBox").hidden = true;
+      box.hidden = true;
       $("approvedBox").hidden = false;
-      $("approvedText").textContent = "Approved by " + saved.name + ", " + saved.role + ", on " + saved.at + ". For this community, this period and this data extract only.";
+      $("approvedText").textContent = "Approved by " + saved.name + ", " + saved.role + ", on " + saved.at + ". " + trustText(trust) + ". For this community, this period and this data extract only.";
     } else {
-      steps[2].classList.add("current");
+      if (trust) steps[3].classList.add("current");
       stamp.textContent = "Draft";
       stamp.classList.remove("approved");
-      $("approveBox").hidden = false;
+      box.hidden = false;
       $("approvedBox").hidden = true;
       $("approver").value = "";
       $("approveTick").checked = false;
       $("approveBtn").disabled = true;
     }
+  }
+
+  // ---------- "checked" badges on the headline numbers -------------------------
+  function checkItems(kpi, w) {
+    const c = w.checks, f = fmtCount;
+    if (kpi === 0) return ["Tests", [
+      "Same-day duplicate visits removed: <b>" + f(c.dup_tests_removed) + "</b>",
+      "Resent analyser (HL7) messages merged, each result counted once: <b>" + f(c.resent_merged) + "</b>",
+      "Every analyser result matched to the clinic record: sample, device, operator and result agree",
+      "Analyser outage visits, counted as the lab tests they were: <b>" + f(c.outage_visits) + "</b>",
+    ]];
+    if (kpi === 1) return ["Share positive", [
+      "Repeat result used where the first analyser run failed: <b>" + f(c.repeat_used) + "</b> tests",
+      "Tests with no valid analyser result, left out of the share: <b>" + f(c.no_valid_excluded) + "</b>",
+      "Analyser and lab culture both done: <b>" + f(c.cultured) + "</b>" + (isNum(c.agree_pct) ? ", <b>" + c.agree_pct + "%</b> agree" : isNum(c.cultured) && c.cultured > 0 ? ", fewer than 5 disagree or too few to show a share" : ""),
+    ]];
+    if (kpi === 2) return ["Time to result", [
+      "Grouped by clinic local date, not UTC: <b>" + f(c.utc_shift_runs) + "</b> analyser runs would otherwise land on the wrong day",
+      "Hours from swab to result; no impossible values (analyser 0.4–1.5 h, lab 48–120 h)",
+      "Kept separate from time to treatment",
+    ]];
+    return ["Positives treated same day", [
+      "Only positive tests with a treatment recorded are counted",
+      "Days to treatment agree with the visit and treatment dates",
+      "Positive analyser results treated 1–2 days after the visit: <b>" + f(c.treated_later) + "</b>",
+      "Lab culture same-day treatment is often given before the result is back",
+    ]];
+  }
+  function openChecks(btn) {
+    const pop = $("chkPop");
+    const sc = S[state.scope], w = sc.windows[state.win];
+    const [title, items] = checkItems(+btn.dataset.kpi, w);
+    const t = getTrust();
+    pop.innerHTML = "<h5>" + title + ": checked twice</h5><p class='sub'>" + escapeHtml(scopeName(sc)) + ", " + monthLabel(w.from) + " to " + monthLabel(w.to) + ". Counts under 5 show as &lt;5.</p>" +
+      "<ul>" + items.map((i) => "<li>" + i + "</li>").join("") + "</ul>" +
+      "<div class='person" + (t ? " on" : "") + "'><span class='capsule" + (t ? " on" : "") + "'><i></i><i></i></span>" +
+      (t ? escapeHtml(trustText(t)) : "Automatic checks done. A person has not yet confirmed them in Double Check.") + "</div>";
+    pop.hidden = false;
+    const r = btn.getBoundingClientRect();
+    pop.style.left = Math.min(r.left, window.innerWidth - 360) + window.scrollX + "px";
+    pop.style.top = r.bottom + 8 + window.scrollY + "px";
   }
 
   function initApproval() {
@@ -738,9 +838,13 @@
     $("approveBtn").addEventListener("click", () => {
       const rec = { name: $("approver").value.trim(), role: $("approverRole").value, at: new Date().toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" }) };
       localStorage.setItem(approvalKey(), JSON.stringify(rec));
-      renderApproval(true);
+      renderApproval();
     });
-    $("withdrawBtn").addEventListener("click", () => { localStorage.removeItem(approvalKey()); renderApproval(true); });
+    $("withdrawBtn").addEventListener("click", () => { localStorage.removeItem(approvalKey()); renderApproval(); });
+    $("demoTrust").addEventListener("click", demoTrust);
+    $("undoTrust").addEventListener("click", clearTrust);
+    document.addEventListener("click", (e) => { if (!$("chkPop").contains(e.target)) $("chkPop").hidden = true; });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("chkPop").hidden = true; });
     $("printBtn").addEventListener("click", () => window.print());
     $("copyBtn").addEventListener("click", () => {
       const text = $("memoTitle").textContent + "\n" + $("memoPeriod").textContent + "\n\n" +
@@ -778,7 +882,19 @@
     initApproval();
     // Optional URL settings for demos and screenshots: ?scope=C001&map=end
     const q = new URLSearchParams(location.search);
-    if (q.get("scope") && S[q.get("scope")]) selectScope(q.get("scope"));
+    const qWin = windowForPeriod(q.get("period"));
+    const qScope = q.get("scope") && S[q.get("scope")] ? q.get("scope") : null;
+    // Return link from Double Check: ?scope=..&period=..&trust=confirmed&trustBy=..&trustDate=YYYY-MM-DD
+    if (q.get("trust") === "confirmed") {
+      const by = (q.get("trustBy") || "").replace(/[^\p{L}\p{N} .,'-]/gu, "").trim().slice(0, 60) || "a named person";
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(q.get("trustDate") || "") ? q.get("trustDate") : new Date().toISOString().slice(0, 10);
+      localStorage.setItem(trustKey(qScope || "ALL", qWin || "last3"), JSON.stringify({ by, date }));
+      ["trust", "trustBy", "trustDate"].forEach((k) => q.delete(k));
+      history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + "#readout");
+      setTimeout(() => $("readout").scrollIntoView(), 300);
+    }
+    if (qWin) state.win = qWin;
+    if (qScope) selectScope(qScope);
     else renderAll();
     if (STILL) document.documentElement.classList.add("still");
     // ?from=story starts the page at that section (screenshots only).
@@ -804,6 +920,7 @@
       const ids = { 1: "clock", 2: "rollout", 3: "story", 4: "readout" };
       if (ids[e.key]) document.getElementById(ids[e.key]).scrollIntoView({ behavior: "smooth" });
       else if (e.key === "p" || e.key === "P") { document.getElementById("rollout").scrollIntoView({ behavior: "smooth" }); stopPlay(); setMapMonth(0, false); setTimeout(play, 500); }
+      else if (e.key === "t" || e.key === "T") demoTrust();
       else if (e.key === "r" || e.key === "R") { document.getElementById("clock").scrollIntoView({ behavior: "smooth" }); runRace(); }
     });
     let rz;
