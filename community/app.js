@@ -102,6 +102,14 @@
 
   /* ---------- alert opt-in (hook for the family alert call module in alerts/) ---------- */
 
+  // Connection line under the switch, reported by the alert module (if it is loaded).
+  var ALERT_STATUS = {
+    "relay": "Connected to the clinic.",
+    "tab-only": "Demo: calls reach this device only.",
+    "reconnecting": "Reconnecting to the clinic."
+  };
+  var alertStatus = "";
+
   function optedIn() {
     try { return !!state.community && localStorage.getItem(ALERT_KEY) === state.community; }
     catch (err) { return false; }
@@ -136,7 +144,8 @@
         '<div class="switch-text">' + ICON.phone + '<div><h3 id="alert-label">Get a call if something serious happens in my community</h3>' +
         '<p class="small" id="alert-help">' + (on
           ? "On. " + esc(c.clinic) + " can ring this phone with a short spoken message."
-          : "Off. Turn on and " + esc(c.clinic) + " can ring this phone with a short spoken message.") + '</p></div></div>' +
+          : "Off. Turn on and " + esc(c.clinic) + " can ring this phone with a short spoken message.") +
+          ' <span id="alert-status">' + (on ? esc(ALERT_STATUS[alertStatus] || "") : "") + '</span></p></div></div>' +
         '<button class="switch' + (on ? " on" : "") + '" id="alert-switch" role="switch" aria-checked="' + on +
           '" aria-labelledby="alert-label" aria-describedby="alert-help"><i></i></button>' +
       '</div></section>';
@@ -470,6 +479,11 @@
     } catch (err) { /* private mode */ }
   }
   window.addEventListener("pagehide", stopSpeaking);
+  window.addEventListener("palm-tree:alert-status", function (e) {
+    alertStatus = (e.detail && e.detail.status) || "";
+    var el = document.getElementById("alert-status");
+    if (el) { el.textContent = optedIn() ? (ALERT_STATUS[alertStatus] || "") : ""; }
+  });
 
   // Small public hook so the alert call module can read the family's choice
   // and mount its incoming-call screen inside the phone (#alert-mount).

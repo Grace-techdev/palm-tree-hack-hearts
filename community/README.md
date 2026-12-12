@@ -42,10 +42,26 @@ Other good examples: `#C001` Boab Hill (about usual), `#C055` Sandy Valley (smal
 - December 2025 is a half month in the data, so the latest update is November 2025.
 - "Synthetic data" is marked on every screen. No faces and no cultural artwork.
 
-## Hook for the family alert call module (`alerts/`)
+## Family alert call (`alerts/`)
 
-The "This month" screen has an opt-in switch: "Get a call if something serious happens in my community". This app only stores the choice; the alert module does the rest.
+The "This month" screen has an opt-in switch: "Get a call if something serious happens in my community". When it is on and a clinic person sends an alert for that community, the phone shows a simulated incoming call from the clinic with a short spoken message. The call itself lives in `alerts/` (see `alerts/README.md`); this app only owns the switch.
 
+Demo run, one address for everything:
+
+```bash
+node alerts/server/relay.mjs
+```
+
+- Parents app on the phone (same wifi): `http://<laptop-ip>:5199/community/#C050`, then turn the switch on. The line under it says "Connected to the clinic."
+- Clinic trigger on the laptop: `http://localhost:5199/alerts/demo/trigger.html`, choose Ghost Gum Lagoon and press "Call families".
+- The phone rings; Accept reads the message aloud, End call returns to the app.
+
+The app on port 5192 works too while the relay is running: it loads the module from port 5199 on the same host (one harmless 404 in the console for the first path it tries). With no relay the app runs as before, without calls.
+
+How it is wired (no changes needed in `alerts/`):
+
+- `index.html` imports `alerts/client/autowire.js` after `app.js`, from the same server or from the relay on port 5199.
 - Choice: `localStorage["palm-tree-alert-optin"]` holds the community id (for example `C050`) when on, and is removed when off or when the family changes community.
 - Event: `window` gets a `palm-tree:alert-optin` event on load and on every change, with `detail = { optedIn, communityId, communityName, clinic }`.
-- API: `window.PalmTreeCommunity.current()` returns the same object, `.setOptIn(true|false)` changes it, `.mount()` returns `#alert-mount`, an empty layer covering the whole phone (above the tabs) for the incoming-call screen. The layer ignores clicks until something is put in it.
+- API: `window.PalmTreeCommunity.current()` returns the same object, `.setOptIn(true|false)` changes it, `.mount()` returns `#alert-mount`, an empty layer covering the whole phone (above the tabs) where the incoming call is shown. The layer ignores clicks until something is put in it.
+- The module reports `palm-tree:alert-status` (`relay`, `tab-only`, `reconnecting`), shown as a short line under the switch.
