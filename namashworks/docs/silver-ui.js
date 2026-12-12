@@ -237,13 +237,29 @@
     item(true, `Swabs not collected to protocol (${fmtInt(T.protocol.No.n)}) needed a repeat ${T.protocol.No.repeat_pct}% of the time, against ${T.protocol.Yes.repeat_pct}% for the rest: no real difference.`);
     chk.append(ul); top.append(chk);
 
+    // From the team's data-quality review (docs/data-quality.md), counted program-wide in metrics.js
+    const dqCard = card("Records we count with care");
+    const dqList = el("ul", { class: "checks", style: "margin-top:8px" });
+    const ditem = t => { const li = el("li"); const ic = el("span", { class: "ic" }, "!"); ic.style.color = "#b26a00"; li.append(ic, el("span", {}, t)); dqList.append(li); return li; };
+    const A = stats(byId.ALL, MONTHS.map((_, i) => i)), late = A.pos_poct - sum(byId.ALL, "pos_poct_same_day", MONTHS.map((_, i) => i)), before = sum(byId.ALL, "pos_lab_before_result", MONTHS.map((_, i) => i));
+    if (M.excluded_duplicate_visits) ditem(`${M.excluded_duplicate_visits} people have a second visit recorded on the same day. We keep the first and leave the later one out of every count.`);
+    ditem(`A fast result is not always fast treatment. The analyser result takes about ${Math.round(A.tatPoctMin)} minutes, yet ${fmtInt(late)} of ${fmtInt(A.pos_poct)} analyser positives (${Math.round(100 * late / A.pos_poct)}%) were treated a day or more later. So we show time to result and time to treatment as two separate measures.`);
+    ditem(`${fmtInt(before)} of ${fmtInt(A.pos_lab)} lab positives that were treated (${Math.round(100 * before / A.pos_lab)}%) got treatment on symptoms before the culture result could have been back. The lab's time to treatment is not simply a wait for the result.`);
+    if (A.fuContra) ditem(`Follow-up is marked done for ${fmtInt(A.fuDone)} tests, but ${A.fuContra} of these have a comment saying the person moved or could not be found. We report both: ${fmtInt(A.fuDone)} as recorded, ${fmtInt(A.fuDone - A.fuContra)} counting only clear records.`);
+    const dq = el("li"); const dqi = el("span", { class: "ic" }, "✓"); dqi.style.color = "var(--good-text)";
+    const dqt = el("span", {}, "Every table was checked for 17 known traps. What we found and decided: ");
+    dqt.append(el("a", { href: "https://github.com/Grace-techdev/palm-tree-hack-hearts/blob/main/docs/data-quality.md", target: "_blank", rel: "noopener" }, "docs/data-quality.md"), document.createTextNode("."));
+    dq.append(dqi, dqt); dqList.append(dq);
+    dqCard.append(dqList);
+
     const reg = card("Register changes that are not changes in disease");
     const rl = el("ul", { class: "checks", style: "margin-top:8px" });
     const ritem = t => { const li = el("li"); const ic = el("span", { class: "ic" }, "!"); ic.style.color = "#b26a00"; li.append(ic, el("span", {}, t)); rl.append(li); };
     ritem(`${T.reporting.region}: ARF jumps from about ${Math.round(T.reporting.before_2015_avg)} to ${Math.round(T.reporting.from_2015_avg)} episodes a year in 2015. That is when notification started across five WA regions, not an outbreak.`);
     ritem(`These registers start late, so earlier years show zero because there was no register, not because there was no ARF: ${T.register_start.map(r => `${r.region} (${r.first_year})`).join(", ")}.`);
     ritem(`December 2025 is a part month (data to ${longDate(SV.data_through)}). We never compare it with full months.`);
-    reg.append(rl); top.append(reg);
+    reg.append(rl);
+    const right = el("div", { style: "display:grid;gap:12px;align-content:start" }); right.append(reg, dqCard); top.append(right);
     root.append(top);
 
     // communities going quiet
