@@ -322,15 +322,52 @@ function startVibration() {
 
 /* ------------------------------------------------------------------ speech */
 
+/**
+ * Choose the most natural English voice the device has.
+ * Best: a "Premium", "Enhanced", "Natural" or "Neural" voice (on a Mac these are free downloads in
+ * System Settings > Accessibility > Spoken Content > System Voice > Manage Voices).
+ * Next: Chrome's online "Google" voices, which are smoother than the small built-in ones but need internet.
+ * Last: the small built-in voice. Australian is preferred, then British, then any English.
+ * To force one voice for a demo, add ?voice=Name to the address (part of the name is enough).
+ */
 function pickVoice() {
-  const voices = window.speechSynthesis.getVoices() || [];
+  const voices = (window.speechSynthesis.getVoices() || []).filter(function (v) { return /^en/i.test(v.lang); });
+  let wanted = "";
+  try { wanted = (new URLSearchParams(location.search).get("voice") || "").toLowerCase(); } catch (err) { /* fine */ }
+  if (wanted) {
+    const named = voices.filter(function (v) { return v.name.toLowerCase().indexOf(wanted) >= 0; })[0];
+    if (named) { return named; }
+  }
+  const online = typeof navigator === "undefined" || navigator.onLine !== false;
+  const novelty = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Junior|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Ralph|Kathy|Grandma|Grandpa|Rocko|Eddy|Flo|Reed|Sandy|Shelley)\b/i;
   const score = function (v) {
+    if (novelty.test(v.name)) { return -1; }
     let s = 0;
-    if (/^en[-_]AU/i.test(v.lang)) { s += 4; } else if (/^en[-_]GB/i.test(v.lang)) { s += 2; } else if (/^en/i.test(v.lang)) { s += 1; } else { return -1; }
-    if (v.localService) { s += 3; }               // local voices work with no internet
+    if (/premium/i.test(v.name)) { s += 20; } else if (/natural|neural/i.test(v.name)) { s += 18; } else if (/enhanced|siri/i.test(v.name)) { s += 16; }
+    else if (/^Google/i.test(v.name)) { s += online ? 8 : -5; }      // online voices: only when connected
+    if (/^en[-_]AU/i.test(v.lang)) { s += 4; } else if (/^en[-_]GB/i.test(v.lang)) { s += 3; } else { s += 1; }
+    if (/female|Karen|Matilda|Catherine|Samantha|Serena|Kate|Moira|Tessa/i.test(v.name)) { s += 1; }   // a steady, warm default
+    if (v.localService) { s += 1; }
     return s;
   };
   return voices.slice().sort(function (a, b) { return score(b) - score(a); }).filter(function (v) { return score(v) > 0; })[0] || null;
+}
+
+/**
+ * Play the message. If the alert carries a ready-made recording (alert.audio), play that:
+ * it sounds the same on every device and needs no speech engine. Otherwise, or if the
+ * recording cannot be played, read the words with the device's own voice.
+ */
+function playMessage(alert, onEnd) {
+  if (!alert.audio || typeof Audio !== "function") { return speak(alert.message, onEnd); }
+  let stopped = false, stopFallback = null;
+  const el = new Audio(alert.audio);
+  const fallback = function () { if (!stopped && !stopFallback) { stopFallback = speak(alert.message, onEnd); } };
+  el.onended = function () { if (!stopped) { onEnd(true); } };
+  el.onerror = fallback;
+  const started = el.play();
+  if (started && typeof started.catch === "function") { started.catch(fallback); }
+  return function stop() { stopped = true; try { el.pause(); } catch (err) { /* fine */ } if (stopFallback) { stopFallback(); } };
 }
 
 /** Read the message aloud, sentence by sentence (long single utterances get cut off in Chrome). */
@@ -346,7 +383,8 @@ function speak(message, onEnd) {
       const u = new SpeechSynthesisUtterance(part.trim());
       u.lang = voice ? voice.lang : "en-AU";
       if (voice) { u.voice = voice; }
-      u.rate = 0.92;
+      u.rate = voice && /^Google/i.test(voice.name) ? 0.96 : 0.92;
+      u.pitch = 1;
       if (i === parts.length - 1) {
         u.onend = function () { if (!cancelled) { onEnd(true); } };
         u.onerror = function () { if (!cancelled) { onEnd(false); } };
@@ -541,7 +579,7 @@ export function mountIncomingCall(container, alert, options) {
       if (opts.speak === false) { return; }
       stopSpeech();
       live.classList.add("pt-speaking");
-      stopSpeech = speak(alert.message, function () { live.classList.remove("pt-speaking"); });
+      stopSpeech = playMessage(alert, function () { live.classList.remove("pt-speaking"); });
     };
     again.addEventListener("click", read);
     end.addEventListener("click", close);

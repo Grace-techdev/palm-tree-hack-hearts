@@ -12,7 +12,7 @@
  * address is enough for a demo:  http://<laptop>:5199/community/  and
  * http://<laptop>:5199/alerts/demo/trigger.html
  *
- * Run:  node alerts/server/relay.mjs  [--port 5199] [--serve alerts,community,clinics]
+ * Run:  node alerts/server/relay.mjs  [--port 5199] [--host 127.0.0.1] [--serve alerts,community,clinics]
  * CORS is open: this is a local demo relay, not a production service.
  */
 import http from "node:http";
@@ -32,7 +32,7 @@ const MIME = {
   ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
   ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".ico": "image/x-icon",
-  ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8"
+  ".woff2": "font/woff2", ".mp3": "audio/mpeg", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8"
 };
 
 function lanAddresses() {
@@ -126,6 +126,7 @@ export function createAlertsHandler(options = {}) {
       const port = options.port || (req.socket && req.socket.localPort);
       json(res, 200, {
         ok: true, service: SERVICE, listeners: by,
+        notifiers: notifiers.filter((n) => n.enabled).map((n) => n.name),
         total: Object.entries(by).reduce((n, [k, v]) => n + (k === "*" ? 0 : v), 0),
         lanUrls: lanAddresses().map((ip) => "http://" + ip + ":" + port)
       });
@@ -167,6 +168,8 @@ export function createAlertsHandler(options = {}) {
         level: clean(input.level, 20) || "more",
         message: clean(input.message, MAX_MESSAGE + 1),
         approvedBy: clean(input.approvedBy, 80),
+        // optional ready-made recording of the message; only files in our own voice folder are accepted
+        audio: /^\/alerts\/demo\/voice\/[a-f0-9]{8}\.mp3$/.test(clean(input.audio, 80)) ? clean(input.audio, 80) : undefined,
         sentAt: new Date().toISOString(),
         synthetic: true
       };
@@ -180,6 +183,7 @@ export function createAlertsHandler(options = {}) {
 
       let reached = 0;
       const used = [];
+      const failed = [];
       for (const notifier of notifiers) {
         if (!notifier.enabled) { continue; }
         try {
@@ -188,12 +192,13 @@ export function createAlertsHandler(options = {}) {
           used.push(notifier.name);
         } catch (err) {
           log("notifier " + notifier.name + " failed: " + err.message);
+          failed.push({ name: notifier.name, error: err.message });
         }
       }
       recent.unshift({ ...alert, reached, notifiers: used });
       recent.length = Math.min(recent.length, 20);
       log("alert for " + (alert.communityName || alert.communityId) + ", approved by " + alert.approvedBy + ": rang " + reached + " phone(s)");
-      json(res, 200, { ok: true, id: alert.id, listeners: reached, notifiers: used });
+      json(res, 200, { ok: true, id: alert.id, listeners: reached, notifiers: used, failed });
       return true;
     }
 
@@ -265,6 +270,8 @@ export function startRelay(options = {}) {
     server.once("error", reject);
     server.listen(port, host, () => {
       log("family alert relay on http://localhost:" + port);
+      log("  clinic app:   http://localhost:" + port + "/clinics/");
+      log("  real phone call: " + ((options.notifiers || defaultNotifiers).some((n) => n.name === "voice-call" && n.enabled) ? "ON (rings the number in ALERTS_CALL_TO)" : "off (set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM and ALERTS_CALL_TO to turn it on)"));
       for (const ip of lanAddresses()) {
         log("  on the wifi:  http://" + ip + ":" + port + "/community/   (parents app, for a phone)");
         log("                http://" + ip + ":" + port + "/alerts/demo/trigger.html   (clinic trigger)");
@@ -282,6 +289,7 @@ if (isMain) {
   };
   startRelay({
     port: arg("port"),
+    host: arg("host"),                                   // e.g. --host 127.0.0.1 to keep it on this computer only
     serve: arg("serve") ? arg("serve").split(",").map((s) => s.trim()).filter(Boolean) : undefined
   }).catch((err) => {
     console.error("[alerts] could not start: " + err.message);

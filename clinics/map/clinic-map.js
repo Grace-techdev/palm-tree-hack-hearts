@@ -16,6 +16,17 @@
   var TEAL = '#1F6F6B', TERRACOTTA = '#C8643B', SAND = '#EADFCF';
   var LON0 = 134.5, LAT0 = -27, KX = 0.9, TOP = 0.55, COL_R = 0.3;
 
+  // What a column can show. The first four use the 1 or 3 month window; heart outcomes use the 12 months up to the month shown.
+  var METRICS = [
+    { id: 'visits', label: 'Visits', unit: 'visits' },
+    { id: 'sores', label: 'Skin sores', unit: 'visits with skin sores' },
+    { id: 'throat', label: 'Sore throat', unit: 'visits with sore throat' },
+    { id: 'positives', label: 'Strep A positive', unit: 'Strep A positive swabs' },
+    { id: 'arf', label: 'ARF', unit: 'rheumatic fever (ARF) episodes', y12: true },
+    { id: 'rhd', label: 'RHD', unit: 'new rheumatic heart disease (RHD) diagnoses', y12: true },
+    { id: 'surgery', label: 'Valve surgery', unit: 'heart valve operations', y12: true }
+  ];
+  var METRIC = {}; METRICS.forEach(function (m) { METRIC[m.id] = m; });
   function px(lon) { return (lon - LON0) * KX; }
   function pz(lat) { return -(lat - LAT0); }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -55,6 +66,14 @@
     '.cmap-btn:hover{background:#E3EFEE}',
     '.cmap-btn:focus-visible,.cmap-rlabel:focus-visible,.cmap-range:focus-visible{outline:3px solid #C8643B;outline-offset:2px}',
     '.cmap-btn--solid{background:#1F6F6B;border-color:#1F6F6B;color:#fff}',
+    '.cmap-metrics{display:flex;flex-wrap:wrap;gap:6px;max-width:520px;align-items:center}',
+    '.cmap-metrics span{font:700 11px/1 system-ui;letter-spacing:.05em;text-transform:uppercase;color:#6B655C;margin-right:2px}',
+    '.cmap--night .cmap-metrics span{color:#CDE6E3}',
+    '.cmap-btn.is-on{background:#C8643B;border-color:#C8643B;color:#fff}',
+    '.cmap-clabel .n.cmap-ind{display:grid;grid-template-columns:auto auto;gap:2px 12px;margin-top:6px;padding-top:6px;border-top:1px solid #EADFCF}',
+    '.cmap-ind em{font-style:normal;font-weight:700;color:#2B2A27}',
+    '.cmap-ind .on{color:#C8643B;font-weight:700}',
+    '.cmap-ind .on em{color:#C8643B}',
     '.cmap-btn--solid:hover{background:#185956}',
     '.cmap-legend{position:absolute;right:16px;top:14px;background:rgba(255,255,255,.95);border:1px solid #EADFCF;border-radius:16px;padding:12px 14px;box-shadow:0 6px 22px rgba(60,40,20,.14);max-width:250px;font-size:12.5px}',
     '.cmap-legend h4{margin:0 0 7px;font:700 12px/1 ui-rounded,system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#6B655C}',
@@ -129,6 +148,7 @@
     var still = opts.still != null ? !!opts.still : reduce;
     var months = data.months, nMonths = months.length;
     var win = String(opts.window || '1');
+    var metric = METRIC[opts.metric] ? opts.metric : 'visits';
     var theme = opts.theme === 'night' ? 'night' : 'day';
     var showControls = opts.controls !== false;
     var monthIdx = Math.max(0, months.indexOf(opts.month || months[nMonths - 1]));
@@ -154,13 +174,18 @@
     var backBtn = el('button', 'cmap-btn cmap-btn--solid', '← Whole network'); backBtn.type = 'button';
     var chipName = el('span');
     chip.appendChild(backBtn); chip.appendChild(chipName); topBox.appendChild(chip);
+    var mbar = el('div', 'cmap-metrics', '<span>Column shows</span>' + METRICS.map(function (m) {
+      return '<button type="button" class="cmap-btn' + (m.id === metric ? ' is-on' : '') + '" data-metric="' + m.id + '" title="' + esc(m.unit) + (m.y12 ? ', last 12 months' : '') + '">' + esc(m.label) + '</button>';
+    }).join(''));
+    mbar.addEventListener('click', function (e) { var b = e.target.closest('[data-metric]'); if (b) api.setMetric(b.getAttribute('data-metric')); });
+    topBox.appendChild(mbar);
 
     var legend = el('div', 'cmap-legend');
     legend.innerHTML = '<h4>Activity this month</h4>' +
       ['busier', 'usual', 'quieter', 'small'].map(function (k) {
         return '<div class="row"><span class="dot" style="background:' + STATUS[k].colour + '"></span>' + STATUS[k].word + '</div>';
       }).join('') +
-      '<div class="note">Column height is visits in the month. Each clinic is compared only with its own usual for the time of year. Columns glow once point-of-care testing has started. Counts under 5 show as &lt;5.</div>' +
+      '<div class="note"><span data-height-note>Column height is visits in the month.</span> Each clinic is compared only with its own usual for the time of year. Columns glow once point-of-care testing has started. Counts under 5 show as &lt;5.</div>' +
       '<div class="foot"><span class="cmap-syn">Synthetic data</span><button type="button" class="cmap-btn" data-act="theme"></button></div>';
     if (opts.legend !== false) root.appendChild(legend);
     var themeBtn = legend.querySelector('[data-act=theme]');
@@ -236,7 +261,16 @@
     data.clinics.forEach(function (c) {
       ['1', '3'].forEach(function (w) { (c.w[w].visits || []).forEach(function (v) { if (v > maxVisits[w]) maxVisits[w] = v; }); });
     });
-    function heightFor(v) { if (v == null) return 0.06; if (v < 0) return 0.32; return 0.4 + v * (8.2 / maxVisits[win]); }
+    function seriesOf(c, m) { var M = METRIC[m]; return M.y12 ? (c.y12 ? c.y12[m] : null) : c.w[win][m]; }
+    function mval(k, i, m) { var sr = seriesOf(k.d, m || metric); return sr ? sr[i] : null; }
+    var maxCache = {};
+    function maxFor() {
+      var key = metric + '|' + win;
+      if (!maxCache[key]) { var mx = 5; data.clinics.forEach(function (c) { (seriesOf(c, metric) || []).forEach(function (v) { if (v > mx) mx = v; }); }); maxCache[key] = mx; }
+      return maxCache[key];
+    }
+    function heightFor(v) { if (v == null) return 0.06; if (v < 0) return 0.32; return 0.4 + v * (8.2 / maxFor()); }
+    function metricCaption() { var M = METRIC[metric]; return M.y12 ? M.label + ', last 12 months' : (win === '3' ? M.label + ', 3-month window' : M.label + ' in the month'); }
 
     var colGeo = new THREE.CylinderGeometry(1, 1, 1, 32, 1, false); colGeo.translate(0, 0.5, 0);
     var capGeo = new THREE.CylinderGeometry(1.22, 1.22, 0.16, 32);
@@ -364,7 +398,10 @@
     function clinicHtml(k, withMe) {
       var c = cell(k, monthIdx), st = STATUS[c.status];
       var n = '';
-      if (c.status !== 'none' && canSeeCounts(k.d)) n = '<span class="n">' + countText(c.visits) + ' visits' + (win === '3' ? ' (3 months)' : '') + ' · usual ' + countText(c.usual) + '</span>';
+      if (c.status !== 'none' && canSeeCounts(k.d)) n = '<span class="n">' + countText(c.visits) + ' visits' + (win === '3' ? ' (3 months)' : '') + ' · usual ' + countText(c.usual) + '</span>' +
+        '<span class="n cmap-ind">' + METRICS.slice(1).map(function (M) {
+          return '<span class="' + (M.id === metric ? 'on' : '') + '">' + M.label + (M.y12 ? ' (12 mo)' : '') + ' <em>' + countText(mval(k, monthIdx, M.id)) + '</em></span>';
+        }).join('') + '</span>';
       return (withMe && k.d.id === myClinicId ? '<span class="me">Your clinic</span>' : '') + '<b>' + esc(k.d.clinic) + '</b><span class="st"><span class="dot" style="background:' + st.colour + '"></span>' + st.word + '</span>' + n +
         (isLive(k, monthIdx) ? '' : '<span class="n">Point-of-care testing not started yet</span>');
     }
@@ -372,7 +409,7 @@
       var liveCount = 0, started = [];
       clinics.forEach(function (k) {
         var c = cell(k, monthIdx), live = isLive(k, monthIdx);
-        k.status = c.status; k.hT = heightFor(c.visits); k.liveT = live ? 1 : 0; k.busyT = c.status === 'busier' ? 1 : 0;
+        k.status = c.status; k.hT = heightFor(mval(k, monthIdx)); k.liveT = live ? 1 : 0; k.busyT = c.status === 'busier' ? 1 : 0;
         k.colT.set(STATUS[c.status].colour);
         if (live) liveCount++;
         if (prevIdx != null && monthIdx === prevIdx + 1 && live && !isLive(k, prevIdx)) started.push(k);
@@ -387,7 +424,7 @@
       if (started.length) showBanner('Point-of-care testing starts at ' + (started.length === 1 ? esc(started[0].d.clinic) : started.length + ' clinics'), 1500);
       whenB.textContent = monthLabel(months[monthIdx]);
       var mm = +months[monthIdx].slice(5, 7);
-      whenS.textContent = mm >= 7 && mm <= 9 ? 'July to September: usually quieter' : (win === '3' ? '3-month window' : 'Visits in the month');
+      whenS.textContent = mm >= 7 && mm <= 9 ? 'July to September: usually quieter' : metricCaption();
       poctB.textContent = liveCount + ' of ' + clinics.length;
       range.value = monthIdx; range.setAttribute('aria-valuetext', monthLabel(months[monthIdx]));
       drawSpark(); refreshArcs();
@@ -397,7 +434,7 @@
     // Timeline sparkline: network activity per month (counts under 5 drawn as a small fixed amount)
     var totals = [];
     function computeTotals() {
-      totals = months.map(function (_, i) { var t = 0; clinics.forEach(function (k) { var v = k.d.w[win].visits[i]; t += v == null ? 0 : v < 0 ? 2 : v; }); return t; });
+      totals = months.map(function (_, i) { var t = 0; clinics.forEach(function (k) { var v = mval(k, i); t += v == null ? 0 : v < 0 ? 2 : v; }); return t; });
     }
     function drawSpark() {
       var w = spark.clientWidth, h = spark.clientHeight; if (!w) return;
@@ -551,7 +588,7 @@
         side.forEach(function (o) {
           var k = o.k, lx = left ? minX - reach - k.labelW : maxX + reach;
           lx = clamp(lx, 10, w - k.labelW - 10);
-          var ly = Math.max(o.p.y - k.labelH / 2 - 14, lastBottom + 8); ly = clamp(ly, 64, h - k.labelH - (showControls ? 100 : 10));
+          var ly = Math.max(o.p.y - k.labelH / 2 - 14, lastBottom + 8); ly = clamp(ly, 64 + mbar.offsetHeight + 8, h - k.labelH - (showControls ? 100 : 10));
           if (legend.parentNode && lx + k.labelW > w - legend.offsetWidth - 28 && ly < legend.offsetHeight + 24) lx = Math.max(10, w - legend.offsetWidth - 30 - k.labelW);
           lastBottom = ly + k.labelH;
           placed.push({ x: lx, y: ly, w: k.labelW, h: k.labelH });
@@ -632,6 +669,16 @@
 
     /* ---------- API ---------- */
     var api = {
+      setMetric: function (m) {
+        if (!METRIC[m]) return api;
+        metric = m;
+        Array.prototype.forEach.call(mbar.querySelectorAll('[data-metric]'), function (b) { b.classList.toggle('is-on', b.getAttribute('data-metric') === m); });
+        var note = legend.querySelector('[data-height-note]'); if (note) note.textContent = 'Column height is ' + METRIC[m].unit + (METRIC[m].y12 ? ' over the last 12 months.' : win === '3' ? ' over 3 months.' : ' in the month.');
+        canvas.setAttribute('aria-label', '3D map: one column per clinic, height is ' + METRIC[m].unit + ', colour and label show activity against the clinic’s own usual');
+        computeTotals(); applyMonth(null);
+        if (opts.onMetricChange) opts.onMetricChange(m);
+        return api;
+      },
       setMonth: function (m) {
         var i = typeof m === 'number' ? m : months.indexOf(m); if (i < 0 || i >= nMonths) return api;
         var prev = monthIdx; monthIdx = i; applyMonth(prev);

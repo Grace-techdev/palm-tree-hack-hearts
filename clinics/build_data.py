@@ -5,7 +5,9 @@ window.CLINIC_DATA assignment, so the app also opens from disk).
 
 Only aggregates leave this script: counts per clinic per window, with every
 count under 5 replaced by -1 (shown as "<5"). No patient, visit or test
-identifiers and no diagnosis fields are written.
+identifiers are written. The reason for a visit (skin sores, sore throat) and
+the register outcomes (rheumatic fever, rheumatic heart disease, valve surgery)
+leave only as counts per clinic, never per person.
 
 Run from the repository root:  python3 clinics/build_data.py
 """
@@ -36,7 +38,18 @@ def main():
     tests = keep(pd.read_csv(CLEAN / "gas_tests.csv"))
     treat = keep(pd.read_csv(CLEAN / "gas_treatment.csv"))
 
-    visits = visits.assign(ym=visits["visit_date"].str[:7])[["visit_id", "community_id", "ym"]]
+    visits = visits.assign(ym=visits["visit_date"].str[:7])[["visit_id", "community_id", "ym", "diagnosis"]]
+
+    # Register outcomes, counted by the community the person lives in
+    patients = pd.read_csv(CLEAN / "patients.csv")[["patient_id", "community_id"]]
+
+    def register(path, date_col):
+        df = pd.read_csv(path).merge(patients, on="patient_id")
+        return df.assign(ym=df[date_col].str[:7])
+
+    arf = register(CLEAN / "arf_episodes.csv", "onset_date")
+    rhd = register(ROOT / "data" / "rhd_diagnoses.csv", "diagnosis_date")
+    surgery = register(ROOT / "data" / "surgery.csv", "surgery_date")
     tests = tests.merge(visits, on="visit_id")
     treat = treat.merge(visits, on="visit_id")
     treat = treat[treat["treated_for_gas_skin_infection"] == "Yes"]
@@ -50,6 +63,11 @@ def main():
         "positives": monthly(tests[tests["final_result"] == "Strep A detected"]),
         "treated": monthly(treat),
         "same_day": monthly(treat[treat["days_to_treatment"] == 0]),
+        "sores": monthly(visits[visits["diagnosis"] == "GAS impetigo"]),
+        "throat": monthly(visits[visits["diagnosis"] == "GAS Pharyngitis"]),
+        "arf": monthly(arf),
+        "rhd": monthly(rhd),
+        "surgery": monthly(surgery),
     }
 
     def hide(n):
@@ -61,7 +79,7 @@ def main():
         raw = {k: [int(s.get((row.community_id, ym), 0)) for ym in MONTHS] for k, s in series.items()}
         windows = {}
         for w in (1, 3):
-            out = {k: [] for k in ("visits", "usual", "status", "ratio", "tests", "positives", "same_day_pct")}
+            out = {k: [] for k in ("visits", "usual", "status", "ratio", "tests", "positives", "same_day_pct", "sores", "throat")}
             for i, ym in enumerate(MONTHS):
                 if i < w - 1:
                     for k in out:
@@ -91,10 +109,17 @@ def main():
                 out["ratio"].append(ratio)
                 out["tests"].append(hide(total("tests", i)))
                 out["positives"].append(hide(total("positives", i)))
+                out["sores"].append(hide(total("sores", i)))
+                out["throat"].append(hide(total("throat", i)))
                 out["same_day_pct"].append(
                     round(100 * total("same_day", i) / treated) if treated >= SUPPRESS_BELOW else -1
                 )
             windows[str(w)] = out
+        # Heart outcomes are rare and slow, so they use the 12 months up to each month
+        y12 = {
+            k: [None if i < 11 else hide(sum(raw[k][i - 11 : i + 1])) for i in range(len(MONTHS))]
+            for k in ("arf", "rhd", "surgery")
+        }
         clinics.append(
             {
                 "id": row.community_id,
@@ -105,6 +130,7 @@ def main():
                 "lon": row.lon,
                 "poct_start": row.poct_start_date if isinstance(row.poct_start_date, str) else None,
                 "w": windows,
+                "y12": y12,
             }
         )
 

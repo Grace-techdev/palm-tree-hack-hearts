@@ -245,6 +245,48 @@
     if (stepper) stepper.outerHTML = stepperHtml();
   }
 
+  /* ---------- Call families: a named person approves, then the alert goes out ---------- */
+  // The wording and the suggested clinic come from call-message.js, shared with the script that records the voice.
+  const callMessage = () => window.CallMessage.build(D, state.me, state.month, state.win).text;
+  let callNote = null; // { ok, text } from the last send
+  function callPanel() {
+    const me = byId[state.me], st = at(me, "status");
+    return `<div class="panel call-panel">
+      <h2>Call families in ${esc(me.community)}</h2>
+      <p class="call-hint">${st === "busier" ? `${esc(me.clinic)} is busier than usual in ${monthLabel(state.month)}.` : `${esc(me.clinic)} is not busier than usual in ${monthLabel(state.month)}. You can still send a message if you judge it is needed.`} Nothing is sent until you put your name to it. Families hear these words and nothing else: no counts, no names.</p>
+      <form data-form="call">
+        <label>What families will hear<textarea name="message" rows="5" maxlength="600">${esc(callMessage())}</textarea></label>
+        <div class="call-row"><label>Approved by<input type="text" name="by" placeholder="Your name and role" required></label>
+        <button class="btn primary" type="submit">Approve and call families</button></div>
+      </form>
+      ${callNote ? `<p class="call-note ${callNote.ok ? "ok" : "bad"}" role="status">${esc(callNote.text)}</p>` : ""}
+    </div>`;
+  }
+  async function sendCall(message, by) {
+    const me = byId[state.me];
+    const alert = { communityId: me.id, communityName: me.community, clinicName: me.clinic, level: at(me, "status") === "busier" ? "much_more" : "more", message, approvedBy: by };
+    // A recording exists for the unedited wording of the latest month. Edited words are read by the phone's own voice instead.
+    const recorded = (window.CALL_VOICE || {})[window.CallMessage.hash(message)];
+    if (recorded) alert.audio = recorded;
+    const bases = [location.origin, location.protocol + "//" + location.hostname + ":5199"];
+    for (const base of bases) {
+      try {
+        const res = await fetch(base + "/alerts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(alert) });
+        const body = await res.json();
+        if (!res.ok) return { ok: false, text: body.error || "The alert was refused." };
+        const real = (body.notifiers || []).includes("voice-call"), fail = (body.failed || []).find((f) => f.name === "voice-call");
+        return { ok: !fail, text: `Sent at ${new Date().toLocaleTimeString()}, approved by ${by}. ` +
+          (real ? "A phone call is on its way. " : fail ? `The phone call did not go through: ${fail.error}. ` : "Real phone calls are switched off on this server. ") +
+          `${body.listeners || 0} open family app${body.listeners === 1 ? "" : "s"} rang.` };
+      } catch (err) { /* no relay at this address: try the next */ }
+    }
+    try { // no relay running: ring family apps open in this browser
+      const m = await import("../alerts/client/family-alerts.js");
+      await m.triggerAlert(alert);
+      return { ok: true, text: `Sent at ${new Date().toLocaleTimeString()}, approved by ${by}. No alert server is running, so only family apps open in this browser rang. No phone call was made.` };
+    } catch (err) { return { ok: false, text: "Could not send: " + err.message }; }
+  }
+
   function regionView() {
     const list = neighbours();
     const region = regionOf(state.me);
@@ -256,6 +298,7 @@
     if (!mapFailed) {
       return `${head}
       <div class="map-slot" data-map-slot></div>
+      ${callPanel()}
       <div class="tiles wide" style="grid-template-columns:repeat(${list.length}, minmax(0, 1fr))">${list.map(tile).join("")}</div>
       <div class="panel notes"><ul class="rules">${rules}</ul></div>`;
     }
@@ -417,7 +460,7 @@
   document.addEventListener("change", (e) => {
     const el = e.target;
     const a = el.dataset.act;
-    if (a === "switch") { state.me = el.value; state.detail = null; state.sel = null; state.tab = "region"; }
+    if (a === "switch") { callNote = null; state.me = el.value; state.detail = null; state.sel = null; state.tab = "region"; }
     else if (a === "detail-select") state.detail = el.value;
     else if (a === "share") state.sharing[state.me] = Object.assign(shareOf(state.me), { [el.dataset.key]: el.checked });
     else return;
@@ -429,6 +472,12 @@
     e.preventDefault();
     const f = e.target;
     const v = Object.fromEntries(new FormData(f));
+    if (f.dataset.form === "call") {
+      if (!v.by.trim() || !v.message.trim()) return;
+      const btn = f.querySelector("button"); btn.disabled = true; btn.textContent = "Calling…";
+      sendCall(v.message.trim(), v.by.trim()).then((note) => { callNote = note; render(); });
+      return;
+    }
     if (f.dataset.form === "ask") {
       const text = `${v.count} × ${v.need}${v.what.trim() ? " for " + v.what.trim() : ""}${v.when.trim() ? ", " + v.when.trim() : ""}`;
       state.requests.unshift({ id: "q" + Date.now(), region: byId[state.me].region, from: state.me, text, month: monthLabel(state.month), status: "open", offers: [] });

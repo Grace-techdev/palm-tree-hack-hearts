@@ -41,4 +41,46 @@ export const telephonyStub = {
   }
 };
 
-export const defaultNotifiers = [simulatedCall, telephonyStub];
+/**
+ * Demo voice call through Twilio: reads the approved message aloud to ONE number.
+ *
+ * Off unless all four environment variables are set when the relay starts. Nothing
+ * is stored in the repo: no number, no key.
+ *   TWILIO_ACCOUNT_SID   the account
+ *   TWILIO_AUTH_TOKEN    its secret
+ *   TWILIO_FROM          the Twilio number that makes the call, e.g. +1...
+ *   ALERTS_CALL_TO       the one phone to ring, with country code, e.g. +61...
+ *
+ * This is for a demo on the presenter's own phone. It does not look up families:
+ * the steps listed on the stub above (numbers held by the clinic, recorded consent,
+ * a provider account owned by the health service) still come first for real use.
+ */
+const xml = (t) => String(t).replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" }[c]));
+export const voiceCall = {
+  name: "voice-call",
+  get enabled() {
+    const e = process.env;
+    return Boolean(e.TWILIO_ACCOUNT_SID && e.TWILIO_AUTH_TOKEN && e.TWILIO_FROM && e.ALERTS_CALL_TO);
+  },
+  async notify(alert) {
+    const e = process.env;
+    const said = xml(alert.message);
+    const twiml = '<Response><Pause length="1"/><Say language="en-AU">' + said + '</Say><Pause length="1"/>' +
+      '<Say language="en-AU">I will say that once more. ' + said + ' Goodbye.</Say></Response>';
+    const res = await fetch("https://api.twilio.com/2010-04-01/Accounts/" + encodeURIComponent(e.TWILIO_ACCOUNT_SID) + "/Calls.json", {
+      method: "POST",
+      headers: {
+        "Authorization": "Basic " + Buffer.from(e.TWILIO_ACCOUNT_SID + ":" + e.TWILIO_AUTH_TOKEN).toString("base64"),
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: new URLSearchParams({ To: e.ALERTS_CALL_TO, From: e.TWILIO_FROM, Twiml: twiml })
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error("the phone provider refused the call (" + res.status + (body.message ? ": " + body.message : "") + ")");
+    }
+    return { reached: 1 };
+  }
+};
+
+export const defaultNotifiers = [simulatedCall, voiceCall, telephonyStub];
