@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clinic Network map · Strep A Connect</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #FAF6EF; overflow: hidden; }
+  #map { position: fixed; inset: 0; }
+  .keys { position: fixed; left: 16px; bottom: 96px; font: 11.5px/1.5 system-ui, sans-serif; color: #6B655C; background: rgba(255,255,255,.9); border: 1px solid #EADFCF; border-radius: 12px; padding: 8px 12px; }
+  .keys kbd { font: 600 11px ui-monospace, monospace; background: #F3E9D8; border-radius: 4px; padding: 1px 5px; color: #2B2A27; }
+  .keys.is-hidden { display: none; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="keys" id="keys"><kbd>Space</kbd> play · <kbd>←</kbd> <kbd>→</kbd> month · <kbd>R</kbd> next region · <kbd>H</kbd> help arc · <kbd>N</kbd> day / night · <kbd>W</kbd> 1 or 3 months · <kbd>Esc</kbd> whole network · <kbd>K</kbd> hide this</div>
+<script src="../data.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="australia.js"></script>
+<script src="clinic-map.js"></script>
+<script>
+  var q = new URLSearchParams(location.search);
+  var map = ClinicMap.mount(document.getElementById('map'), {
+    data: window.CLINIC_DATA,
+    title: 'Strep A Connect · Clinic Network',
+    month: q.get('month') || '2025-11',
+    theme: q.get('theme') || 'night',
+    still: q.has('still'),
+    keys: true,
+    myClinicId: q.get('clinic') || null,
+    region: q.get('region') || null,
+    window: q.get('window') || '1',
+    demoHelp: { from: 'C036', to: 'C037' }
+  });
+  window.addEventListener('keydown', function (e) { if (e.key === 'k' || e.key === 'K') document.getElementById('keys').classList.toggle('is-hidden'); });
+</script>
+</body>
+</html>

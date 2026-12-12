@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Family alert call: test phone</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 18px; line-height: 1.45; color: #1F2A2E; background: #FAF6EF; -webkit-font-smoothing: antialiased; }
+    main { max-width: 460px; margin: 0 auto; padding: 22px 18px 40px; }
+    .tag { display: inline-block; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; border: 1px solid #EADFCF; background: #fff; color: #5B6B70; }
+    h1 { margin: 14px 0 6px; font-size: 28px; line-height: 1.15; font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; }
+    p { margin: 0; }
+    .small { font-size: 15px; color: #5B6B70; }
+    .card { margin-top: 18px; padding: 18px; border-radius: 16px; background: #FFFFFF; border: 1px solid #EADFCF; }
+    label { display: block; font-weight: 600; }
+    select { width: 100%; margin-top: 8px; padding: 12px; border-radius: 12px; border: 1px solid #EADFCF; background: #FAF6EF; font: inherit; }
+    .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .switch { flex: none; position: relative; width: 64px; height: 38px; border-radius: 999px; border: 0; background: #cfc7ba; cursor: pointer; }
+    .switch i { position: absolute; top: 4px; left: 4px; width: 30px; height: 30px; border-radius: 50%; background: #fff; transition: transform .15s; }
+    .switch.on { background: #1F6F6B; }
+    .switch.on i { transform: translateX(26px); }
+    .status { margin-top: 12px; font-size: 15px; }
+    .test { margin-top: 18px; width: 100%; min-height: 50px; border-radius: 14px; border: 1px solid #1F6F6B; color: #1F6F6B; background: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    :focus-visible { outline: 3px solid #E3A73B; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main>
+    <span class="tag">Synthetic data · demo call</span>
+    <h1>Test phone</h1>
+    <p class="small">A stand-in for a parent's phone, to try the alert call without the parents app.</p>
+
+    <div class="card">
+      <label for="community">My community</label>
+      <select id="community"></select>
+    </div>
+
+    <div class="card">
+      <div class="switch-row">
+        <div>
+          <p id="label"><strong>Get a call if something serious happens in my community</strong></p>
+          <p class="small" id="help"></p>
+        </div>
+        <button class="switch" id="switch" role="switch" aria-checked="false" aria-labelledby="label" aria-describedby="help"><i></i></button>
+      </div>
+      <p class="status small" id="status" role="status" aria-live="polite"></p>
+    </div>
+
+    <button class="test" id="test" type="button">Ring this phone now (test)</button>
+  </main>
+
+  <script src="hotspots.js"></script>
+  <script type="module">
+    import { listenForCalls, mountIncomingCall, unlockAudio, defaultMessage } from "../client/family-alerts.js";
+
+    const DATA = window.PALM_TREE_HOTSPOTS || { communities: [] };
+    const KEY = "palm-tree-alert-test-phone";
+    const select = document.getElementById("community");
+    const sw = document.getElementById("switch");
+    let stop = null;
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (err) { /* private mode */ }
+
+    for (const c of DATA.communities) {
+      const o = document.createElement("option");
+      o.value = c.id;
+      o.textContent = c.name;
+      select.append(o);
+    }
+    const fromUrl = location.hash.slice(1);
+    select.value = DATA.communities.some((c) => c.id === fromUrl) ? fromUrl
+      : saved.communityId || (DATA.communities.find((c) => c.level === "much_more") || DATA.communities[0] || {}).id;
+    let on = !!saved.on && saved.communityId === select.value;
+
+    const current = () => DATA.communities.find((c) => c.id === select.value);
+
+    function apply() {
+      const c = current();
+      if (stop) { stop(); stop = null; }
+      sw.classList.toggle("on", on);
+      sw.setAttribute("aria-checked", String(on));
+      document.getElementById("help").textContent = c
+        ? (on ? "On. " : "Off. Turn on and ") + c.clinic + " can ring this phone with a short spoken message."
+        : "";
+      document.getElementById("status").textContent = "";
+      try { localStorage.setItem(KEY, JSON.stringify({ on: on, communityId: select.value })); } catch (err) { /* private mode */ }
+      if (on && c) {
+        stop = listenForCalls({
+          communityId: c.id,
+          onStatus: (s) => {
+            document.getElementById("status").textContent =
+              s === "relay" ? "Connected. Keep this page open and the screen on."
+              : s === "reconnecting" ? "Reconnecting…"
+              : "No relay found: this phone will only ring from another tab in the same browser.";
+          }
+        });
+      }
+    }
+
+    sw.addEventListener("click", () => { unlockAudio(); on = !on; apply(); });
+    select.addEventListener("change", () => { on = false; apply(); });
+    document.getElementById("test").addEventListener("click", () => {
+      const c = current();
+      if (!c) { return; }
+      mountIncomingCall(document.body, {
+        id: "test-" + Date.now(), communityId: c.id, communityName: c.name, clinicName: c.clinic, level: c.level,
+        message: defaultMessage({ clinicName: c.clinic, communityName: c.name, poct: c.poct }),
+        approvedBy: "Test only", sentAt: new Date().toISOString(), synthetic: true
+      });
+    });
+    apply();
+  </script>
+</body>
+</html>

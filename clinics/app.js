@@ -1,0 +1,444 @@
+/* Clinic Network: clinics in one region see each other's Strep A activity at
+   trend level, so a busy clinic can ask a neighbour for help.
+   Plain JavaScript, no build step. Data comes from data.js (build_data.py).
+   Requests, offers and sharing settings live in this browser only. */
+(function () {
+  const D = window.CLINIC_DATA;
+  const STORE = "clinic-network-v1";
+  const byId = Object.fromEntries(D.clinics.map((c) => [c.id, c]));
+  const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const ICONS = {
+    up: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+    down: '<path d="M3 7l6 6 4-4 8 8"/><path d="M15 17h6v-6"/>',
+    steady: '<path d="M5 9h14M5 15h14"/>',
+    few: '<circle cx="12" cy="12" r="8" stroke-dasharray="2 3.6"/>',
+    off: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+    help: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/>',
+    offer: '<path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>',
+    chart: '<path d="M4 5v14h16"/><path d="M7.5 14.5l3.5-4.5 3 3 5-6.5"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    network: '<circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/><circle cx="12" cy="6" r="2.5"/><path d="M10.8 8.2l-3.5 6.5M13.2 8.2l3.5 6.5M8.5 17h7"/>',
+    lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+    left: '<path d="M15 5l-7 7 7 7"/>',
+    right: '<path d="M9 5l7 7-7 7"/>',
+    pin: '<path d="M12 21s7-6.2 7-11.5a7 7 0 10-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  };
+  const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+  const STATUS = {
+    busier: { label: "Busier than usual", icon: "up" },
+    usual: { label: "As usual", icon: "steady" },
+    quieter: { label: "Quieter than usual", icon: "down" },
+    small: { label: "Too few visits to say", icon: "few" },
+  };
+  const DEFAULT_SHARE = { level: true, counts: true, treatment: true };
+
+  const saved = JSON.parse(localStorage.getItem(STORE) || "{}");
+  const state = {
+    me: saved.me && byId[saved.me] ? saved.me : null,
+    tab: "region",
+    month: D.months.length - 1, // November 2025, the last full month
+    win: "1",
+    detail: null,
+    sharing: saved.sharing || {},
+    requests: saved.requests || [],
+  };
+  function save() {
+    localStorage.setItem(STORE, JSON.stringify({ me: state.me, sharing: state.sharing, requests: state.requests }));
+  }
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  const num = (n) => (n === null || n === undefined ? "–" : n < 0 ? "&lt;" + D.suppress_below : String(n));
+  const monthLabel = (i) => {
+    const [y, m] = D.months[i].split("-");
+    return MONTH_NAMES[+m - 1] + " " + y;
+  };
+  const windowLabel = () => (state.win === "1" ? "this month" : "3 months to " + monthLabel(state.month));
+  const shareOf = (id) => Object.assign({}, DEFAULT_SHARE, state.sharing[id] || {});
+  const neighbours = () => D.clinics.filter((c) => c.region === byId[state.me].region); // already in name order
+  const regionOf = (id) => D.regions.find((r) => r.id === byId[id].region);
+  const at = (c, key, i) => c.w[state.win][key][i === undefined ? state.month : i];
+  const openRequests = () => state.requests.filter((r) => r.region === byId[state.me].region);
+
+  /* ---------- small charts ---------- */
+  function sparkline(c) {
+    const W = 220, H = 46, n = 12, top = 2.2;
+    const start = Math.max(0, state.month - n + 1);
+    const pts = [];
+    for (let i = start; i <= state.month; i++) {
+      const r = at(c, "ratio", i);
+      if (r === null || r === undefined) continue;
+      const x = ((i - start) / (n - 1)) * (W - 8) + 4;
+      const y = H - 4 - (Math.min(r, top) / top) * (H - 8);
+      pts.push([x, y]);
+    }
+    const base = H - 4 - (1 / top) * (H - 8);
+    const colour = "var(--teal)";
+    const last = pts[pts.length - 1];
+    return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Visits against this clinic's own usual, last 12 months">
+      <line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="var(--border-2)" stroke-dasharray="3 4"/>
+      ${pts.length > 1 ? `<polyline fill="none" stroke="${colour}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="${pts.map((p) => p.join(",")).join(" ")}"/>` : ""}
+      ${last ? `<circle cx="${last[0]}" cy="${last[1]}" r="3.6" fill="${colour}"/>` : ""}
+    </svg>`;
+  }
+
+  function trendChart(c, showCounts) {
+    const W = 880, H = 320, L = 44, R = 16, T = 16, B = 34;
+    const w = +state.win;
+    const idx = D.months.map((_, i) => i).filter((i) => i >= w - 1);
+    const visits = idx.map((i) => at(c, "visits", i));
+    const usual = idx.map((i) => at(c, "usual", i));
+    const floor = D.suppress_below;
+    const max = Math.max(10, ...visits, ...usual) * 1.12;
+    const x = (i) => L + ((i - idx[0]) / (idx[idx.length - 1] - idx[0])) * (W - L - R);
+    const y = (v) => T + (1 - v / max) * (H - T - B);
+    const val = (v) => (v < 0 ? floor / 2 : v); // hidden counts sit in the "<5" band
+    const line = (arr) => idx.map((i, k) => x(i) + "," + y(val(arr[k]))).join(" ");
+    const ticks = [];
+    const step = max > 60 ? 20 : max > 24 ? 10 : 5;
+    for (let v = 0; v < max; v += step) ticks.push(v);
+    const years = idx.filter((i) => D.months[i].endsWith("-01") || i === idx[0]);
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Visits over time against this clinic's own usual">
+      <rect x="${L}" y="${y(floor)}" width="${W - L - R}" height="${y(0) - y(floor)}" fill="var(--band)"/>
+      <text x="${W - R - 4}" y="${y(floor) + 14}" text-anchor="end">${showCounts ? "counts under " + floor + " are hidden" : "this clinic shares the shape of its trend, not the counts"}</text>
+      ${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)"/>${showCounts ? `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>` : ""}`).join("")}
+      ${years.map((i) => `<text x="${x(i)}" y="${H - 10}">${D.months[i].endsWith("-01") ? D.months[i].slice(0, 4) : ""}</text><line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H - B}" stroke="var(--border)"/>`).join("")}
+      <line x1="${x(state.month)}" x2="${x(state.month)}" y1="${T}" y2="${H - B}" stroke="var(--text)" stroke-dasharray="2 4"/>
+      <polyline fill="none" stroke="var(--usual-line)" stroke-width="2.25" stroke-dasharray="6 5" points="${line(usual)}"/>
+      <polyline fill="none" stroke="var(--teal)" stroke-width="3" stroke-linejoin="round" points="${line(visits)}"/>
+      <circle cx="${x(state.month)}" cy="${y(val(at(c, "visits")))}" r="6" fill="var(--teal)" stroke="#fff" stroke-width="2"/>
+    </svg>
+    <div class="legend" style="flex-direction:row;gap:22px">
+      <span><i style="background:var(--teal)"></i>Visits (${state.win === "1" ? "each month" : "rolling 3 months"})</span>
+      <span><i style="background:var(--usual-line)"></i>This clinic's usual for the same time of year</span>
+    </div>`;
+  }
+
+  function regionMap(list) {
+    const W = 328, H = 250, P = 46, PX = 68;
+    const lats = list.map((c) => c.lat), lons = list.map((c) => c.lon);
+    const span = (a) => Math.max(Math.max(...a) - Math.min(...a), 0.01);
+    const x = (c) => PX + ((c.lon - Math.min(...lons)) / span(lons)) * (W - 2 * PX);
+    const y = (c) => P + ((Math.max(...lats) - c.lat) / span(lats)) * (H - 2 * P);
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Clinics in this region by map position">
+      <rect width="${W}" height="${H}" rx="14" fill="var(--sand)"/>
+      ${list.map((c) => {
+        const sharing = c.id === state.me || shareOf(c.id).level;
+        const s = sharing ? at(c, "status") : "off";
+        const col = s === "busier" ? "var(--busier)" : s === "quieter" ? "var(--quieter)" : s === "usual" ? "var(--usual)" : "#fff";
+        const asked = openRequests().some((r) => r.from === c.id && r.status === "open");
+        // put the label above the marker when a neighbour sits just below it
+        const above = list.some((o) => o !== c && Math.abs(x(o) - x(c)) < 120 && y(o) - y(c) >= 0 && y(o) - y(c) < 30 && (y(o) > y(c) || o.id > c.id));
+        const labelY = y(c) + (above ? -20 : 32);
+        return `<g data-act="detail" data-id="${c.id}" style="cursor:pointer">
+          ${asked ? `<circle cx="${x(c)}" cy="${y(c)}" r="20" fill="none" stroke="var(--accent)" stroke-width="1.75" stroke-dasharray="3 4"/>` : ""}
+          <circle cx="${x(c)}" cy="${y(c)}" r="${c.id === state.me ? 13 : 11}" fill="${col}" stroke="${c.id === state.me ? "var(--text)" : "#fff"}" stroke-width="${c.id === state.me ? 3 : 2.5}"/>
+          <text x="${x(c)}" y="${labelY}" text-anchor="middle" class="map-label">${esc(c.community)}</text>
+        </g>`;
+      }).join("")}
+    </svg>`;
+  }
+
+  /* ---------- screens ---------- */
+  function picker() {
+    return `<section class="hero">
+      <h1>See how the clinics around you are going. Share staff where they are needed.</h1>
+      <p>Today each clinic sees only its own Strep A activity. Clinic Network shows every clinic in a region the same trend-level picture, never patient detail, so a busy clinic can ask a neighbour for help.</p>
+    </section>
+    <h2 style="font-size:22px">Which clinic are you at?</h2>
+    <div class="regions">
+      ${D.regions.map((r) => `<div class="region"><h3>${icon("pin")}${esc(r.name)}</h3>
+        ${D.clinics.filter((c) => c.region === r.id).map((c) => `<button data-act="pick" data-id="${c.id}">${esc(c.clinic)}</button>`).join("")}
+      </div>`).join("")}
+    </div>`;
+  }
+
+  function chip(c) {
+    if (c.id !== state.me && !shareOf(c.id).level) return `<span class="chip off">${icon("off")}Not sharing with the region</span>`;
+    const s = at(c, "status");
+    return `<span class="chip ${s}">${icon(STATUS[s].icon)}${STATUS[s].label}</span>`;
+  }
+
+  function stats(c) {
+    const share = c.id === state.me ? DEFAULT_SHARE : shareOf(c.id);
+    const hidden = `<b>–</b><small>not shared</small>`;
+    const pct = at(c, "same_day_pct");
+    return `<div class="stats">
+      <div class="stat"><span>Visits</span>${share.counts ? `<b>${num(at(c, "visits"))}</b><small>usual ${num(at(c, "usual"))}</small>` : hidden}</div>
+      <div class="stat"><span>Tests</span>${share.counts ? `<b>${num(at(c, "tests"))}</b>` : hidden}</div>
+      <div class="stat"><span>Positives</span>${share.counts ? `<b>${num(at(c, "positives"))}</b>` : hidden}</div>
+      <div class="stat"><span>Treated same day</span>${share.treatment ? `<b>${pct < 0 ? "–" : pct + "%"}</b>${pct < 0 ? "<small>too few to show</small>" : ""}` : hidden}</div>
+    </div>`;
+  }
+
+  function tile(c) {
+    const mine = c.id === state.me;
+    const sharing = mine || shareOf(c.id).level;
+    const asked = openRequests().find((r) => r.from === c.id && r.status === "open");
+    const arranged = openRequests().find((r) => r.from === c.id && r.status === "matched");
+    return `<article class="tile ${mine ? "mine" : ""} ${state.sel === c.id ? "sel" : ""}">
+      <div class="tile-top"><h3>${esc(c.clinic)}</h3>${mine ? `<span class="you">Your clinic</span>` : ""}</div>
+      <div class="row">${chip(c)}${sharing ? sparkline(c) : ""}</div>
+      ${sharing ? stats(c) : `<p class="hint">This clinic has chosen not to share its trend with the region.</p>`}
+      ${asked ? `<div class="flag">${icon("help")}<span>Asked for help: ${esc(asked.text)}</span></div>` : ""}
+      ${arranged ? `<div class="flag done">${icon("check")}<span>Help arranged with ${esc(byId[arranged.offers.find((o) => o.accepted).from].clinic)}</span></div>` : ""}
+      <div class="tile-actions">
+        ${sharing ? `<button class="btn small" data-act="detail" data-id="${c.id}">${icon("chart")}View trend</button>` : ""}
+        ${mine ? `<button class="btn small primary" data-act="tab" data-tab="help">${icon("help")}Ask for help</button>` : asked ? `<button class="btn small primary" data-act="tab" data-tab="help">${icon("offer")}Offer help</button>` : ""}
+      </div>
+    </article>`;
+  }
+
+  const regionSub = (list) => `${list.length} clinics in the Strep A program, in name order. ${monthLabel(state.month)}${state.win === "3" ? " and the two months before" : ""}.`;
+  const stepperHtml = () => `<div class="stepper">
+          <button data-act="step" data-by="-1" ${state.month <= +state.win - 1 ? "disabled" : ""} aria-label="Earlier month">${icon("left")}</button>
+          <span class="month">${monthLabel(state.month)}</span>
+          <button data-act="step" data-by="1" ${state.month >= D.months.length - 1 ? "disabled" : ""} aria-label="Later month">${icon("right")}</button>
+        </div>`;
+
+  /* ---------- 3D map (clinics/map). The flat SVG map stays as the fallback. ---------- */
+  let map = null;
+  let mapFailed = !window.ClinicMap;
+  let mapSig = "";
+  let mapShownFor = "";
+  const mapHost = document.createElement("div");
+  mapHost.className = "map-host";
+  function syncMap() {
+    const slot = document.querySelector("[data-map-slot]");
+    if (!slot || mapFailed) { mapShownFor = ""; return; }
+    slot.appendChild(mapHost); // moving the node keeps the WebGL canvas alive
+    const sig = state.me + "|" + state.win + "|" + JSON.stringify(state.sharing);
+    try {
+      if (!map) {
+        map = window.ClinicMap.mount(mapHost, {
+          data: D, month: D.months[state.month], window: state.win, myClinicId: state.me, theme: "day", title: false,
+          canSeeCounts: (c) => c.id === state.me || shareOf(c.id).counts,
+          onSelect: (c) => { state.sel = c.id; refreshRegionParts(); },
+          onMonthChange: (ym) => {
+            const i = Math.max(D.months.indexOf(ym), +state.win - 1);
+            if (i === state.month) return;
+            state.month = i;
+            refreshRegionParts(); // not a full render: the map's own slider may be mid-drag
+          },
+        });
+        mapSig = sig;
+        mapShownFor = state.me;
+      } else {
+        if (sig !== mapSig) { map.setMyClinic(state.me).setWindow(state.win); mapSig = sig; }
+        map.setMonth(state.month);
+        if (mapShownFor !== state.me) { map.focusRegion(byId[state.me].region); mapShownFor = state.me; }
+      }
+    } catch (err) {
+      console.warn("3D map unavailable, using the flat map", err);
+      mapFailed = true;
+      map = null;
+      render();
+    }
+  }
+  function refreshRegionParts() {
+    const tiles = document.querySelector(".tiles");
+    if (!tiles || state.tab !== "region") return;
+    const list = neighbours();
+    tiles.innerHTML = list.map(tile).join("");
+    const sub = document.querySelector("[data-region-sub]");
+    if (sub) sub.textContent = regionSub(list);
+    const stepper = document.querySelector(".stepper");
+    if (stepper) stepper.outerHTML = stepperHtml();
+  }
+
+  function regionView() {
+    const list = neighbours();
+    const region = regionOf(state.me);
+    const head = `<div class="head"><div><h1>${esc(region.name)}</h1><p data-region-sub>${regionSub(list)}</p></div></div>`;
+    const rules = `<li>"Usual" is the clinic's own count for the same time in the other years, so the July to September dip is allowed for.</li>
+          <li>Trends only. No patient records, no diagnoses.</li>
+          <li>Counts under ${D.suppress_below} show as "&lt;${D.suppress_below}".</li>
+          <li>Quieter does not mean less disease: it can be access, staffing or a data gap. Ask the clinic.</li>`;
+    if (!mapFailed) {
+      return `${head}
+      <div class="map-slot" data-map-slot></div>
+      <div class="tiles wide" style="grid-template-columns:repeat(${list.length}, minmax(0, 1fr))">${list.map(tile).join("")}</div>
+      <div class="panel notes"><ul class="rules">${rules}</ul></div>`;
+    }
+    return `${head}
+    <div class="grid">
+      <aside class="panel">
+        <h2>Where the clinics are</h2>
+        ${regionMap(list)}
+        <div class="legend">
+          <span><i style="background:var(--busier)"></i>Busier than usual: at least 25% more visits</span>
+          <span><i style="background:var(--usual)"></i>As usual</span>
+          <span><i style="background:var(--quieter)"></i>Quieter than usual: at least 25% fewer visits</span>
+        </div>
+        <ul class="rules">${rules}</ul>
+      </aside>
+      <div class="tiles">${list.map(tile).join("")}</div>
+    </div>`;
+  }
+
+  function detailView() {
+    const c = byId[state.detail || state.me];
+    const mine = c.id === state.me;
+    const share = mine ? DEFAULT_SHARE : shareOf(c.id);
+    const pct = at(c, "same_day_pct");
+    const others = neighbours();
+    return `<div class="head">
+      <div><h1>${esc(c.clinic)}</h1><p>${esc(c.community)} · ${esc(regionOf(c.id).name)}${c.poct_start ? " · point-of-care testing since " + monthLabel(D.months.indexOf(c.poct_start.slice(0, 7))) : ""}</p></div>
+      <div class="spacer"></div>
+      <label class="as">Clinic <select data-act="detail-select">${others.map((o) => `<option value="${o.id}" ${o.id === c.id ? "selected" : ""}>${esc(o.clinic)}${o.id === state.me ? " (yours)" : ""}</option>`).join("")}</select></label>
+    </div>
+    ${!share.level ? `<div class="empty">This clinic has chosen not to share its trend with the region.</div>` : `
+    <div class="big-stats">
+      <div class="panel"><span>Activity, ${windowLabel()}</span><div style="margin-top:8px">${chip(c)}</div></div>
+      <div class="panel"><span>Visits</span>${share.counts ? `<b>${num(at(c, "visits"))}</b><small>usual for this time of year: ${num(at(c, "usual"))}</small>` : `<b>–</b><small>not shared</small>`}</div>
+      <div class="panel"><span>Tests · positives</span>${share.counts ? `<b>${num(at(c, "tests"))} · ${num(at(c, "positives"))}</b>` : `<b>–</b><small>not shared</small>`}</div>
+      <div class="panel"><span>Treated same day</span>${share.treatment ? `<b>${pct < 0 ? "–" : pct + "%"}</b><small>${pct < 0 ? "too few treated to show" : "of people treated"}</small>` : `<b>–</b><small>not shared</small>`}</div>
+    </div>
+    <div class="detail-grid">
+      <div class="panel"><h2>Visits against this clinic's own usual, 2023 to 2025</h2>${trendChart(c, share.counts)}</div>
+      <div class="panel">
+        <h2>How to read this</h2>
+        <ul class="rules" style="margin-top:0">
+          <li>The solid line is what the clinic saw. The dashed line is what it usually sees at that time of year.</li>
+          <li>A clinic is only ever compared with its own history, never ranked against another clinic.</li>
+          <li>December 2025 is a half month, so the trend stops at November 2025.</li>
+        </ul>
+        <div class="tile-actions" style="margin-top:14px">
+          ${mine ? `<button class="btn primary" data-act="tab" data-tab="help">${icon("help")}Ask for help</button>` : `<button class="btn primary" data-act="tab" data-tab="help">Go to the help board</button>`}
+        </div>
+      </div>
+    </div>`}`;
+  }
+
+  function requestCard(r) {
+    const mine = r.from === state.me;
+    const offered = r.offers.some((o) => o.from === state.me);
+    return `<article class="req ${r.status === "matched" ? "matched" : ""}">
+      <h3>${esc(byId[r.from].clinic)} ${mine ? `<span class="you" style="vertical-align:middle">Your clinic</span>` : ""}</h3>
+      <div class="meta">Asked in ${esc(r.month)} · ${r.status === "matched" ? `<span class="ok">${icon("check")}Help arranged</span>` : "Open"}</div>
+      <div style="font-size:19px">${esc(r.text)}</div>
+      ${r.offers.map((o, k) => `<div class="offer"><span class="who">${esc(byId[o.from].clinic)}</span><span>${esc(o.note)}</span><span class="spacer"></span>
+        ${o.accepted ? `<span class="ok">${icon("check")}Accepted</span>` : mine && r.status === "open" ? `<button class="btn small primary" data-act="accept" data-req="${r.id}" data-offer="${k}">Accept</button>` : `<span class="hint">Offered</span>`}</div>`).join("")}
+      ${!mine && r.status === "open" && !offered ? `<form class="inline" data-form="offer" data-req="${r.id}"><input type="text" name="note" value="We can send 1 nurse for 3 days" aria-label="What you can offer"><button class="btn primary">${icon("offer")}Offer help</button></form>` : ""}
+      ${mine && r.status === "open" && !r.offers.length ? `<p class="hint" style="margin:10px 0 0">Shared with the ${neighbours().length - 1} other clinics in your region. Offers will show here.</p>` : ""}
+      ${mine ? `<div style="margin-top:10px"><button class="btn small ghost" data-act="withdraw" data-req="${r.id}">Withdraw request</button></div>` : ""}
+    </article>`;
+  }
+
+  function helpView() {
+    const reqs = openRequests();
+    const me = byId[state.me];
+    return `<div class="head"><div><h1>Help board</h1><p>${esc(regionOf(state.me).name)}. Requests and offers between clinics. Nothing here names a patient.</p></div></div>
+    <div class="board">
+      <div>${reqs.length ? reqs.map(requestCard).join("") : `<div class="empty">No requests in this region yet. If your clinic is stretched, ask your neighbours.</div>`}</div>
+      <aside class="panel">
+        <h2>Ask for help</h2>
+        <p class="hint" style="margin-top:0">${esc(me.clinic)} is ${STATUS[at(me, "status")].label.toLowerCase()} (${windowLabel()}).</p>
+        <form class="stack" data-form="ask">
+          <label>What do you need?
+            <select name="need"><option>extra staff</option><option>a trained analyser operator</option><option>test cartridges</option><option>a visiting skin-health team</option></select></label>
+          <label>How many? <input type="number" name="count" min="1" max="20" value="2"></label>
+          <label>What for? <input type="text" name="what" value="skin-sore clinics"></label>
+          <label>When? <input type="text" name="when" value="next week"></label>
+          <button class="btn primary">${icon("help")}Post to the region</button>
+        </form>
+      </aside>
+    </div>`;
+  }
+
+  function sharingView() {
+    const me = byId[state.me];
+    const s = shareOf(state.me);
+    const item = (key, title, text) => `<label class="toggle"><input type="checkbox" data-act="share" data-key="${key}" ${s[key] ? "checked" : ""} ${key !== "level" && !s.level ? "disabled" : ""}><span><b>${title}</b><span>${text}</span></span></label>`;
+    return `<div class="head"><div><h1>What ${esc(me.clinic)} shares</h1><p>Set by your clinic, for the ${neighbours().length - 1} other clinics in ${esc(regionOf(state.me).name)}. You can change it at any time.</p></div></div>
+    <div class="panel share">
+      ${item("level", "Activity level and trend line", "Busier, as usual or quieter than your own usual, plus the line. Turn this off and neighbours see only that you are not sharing.")}
+      ${item("counts", "Monthly counts", "Visits, tests and positives for the month. Counts under " + D.suppress_below + " always show as \"&lt;" + D.suppress_below + "\".")}
+      ${item("treatment", "Share treated the same day", "The percentage of people treated on the day of their visit.")}
+      <div class="toggle locked"><span class="lock">${icon("lock")}</span><span><b>Patient records <span class="never">Never shared</span></b><span>No names, ages, visit dates or test results for a person leave your clinic.</span></span></div>
+      <div class="toggle locked"><span class="lock">${icon("lock")}</span><span><b>Diagnoses <span class="never">Never shared</span></b><span>This app is for planning staff and supplies, not for diagnosis or triage.</span></span></div>
+    </div>
+    <p class="hint share" style="margin-top:14px">These figures belong to the communities they describe. Decisions about sharing them should be made with those communities.</p>`;
+  }
+
+  function render() {
+    const app = document.getElementById("app");
+    const top = `<header class="top">
+      <div class="brand"><span class="logo">${icon("network")}</span><b>Strep A Connect</b><span class="app-name">Clinic Network</span></div>
+      <span class="synthetic">Synthetic data</span>
+      <div class="spacer"></div>
+      ${state.me ? `<label class="as">Viewing as <select data-act="switch">${D.regions.map((r) => `<optgroup label="${esc(r.name)}">${D.clinics.filter((c) => c.region === r.id).map((c) => `<option value="${c.id}" ${c.id === state.me ? "selected" : ""}>${esc(c.clinic)}</option>`).join("")}</optgroup>`).join("")}</select></label>` : ""}
+    </header>`;
+    let body;
+    if (!state.me) body = picker();
+    else {
+      const open = openRequests().filter((r) => r.status === "open").length;
+      const tab = (id, label, extra) => `<button class="${state.tab === id ? "on" : ""}" data-act="tab" data-tab="${id}">${label}${extra || ""}</button>`;
+      body = `<nav class="controls">
+        <div class="tabs">${tab("region", "My region")}${tab("detail", "Clinic trend")}${tab("help", "Help board", open ? `<span class="count">${open}</span>` : "")}${tab("sharing", "What we share")}</div>
+        <div class="spacer"></div>
+        <div class="seg" role="group" aria-label="Window">
+          <button class="${state.win === "1" ? "on" : ""}" data-act="win" data-win="1">1 month</button>
+          <button class="${state.win === "3" ? "on" : ""}" data-act="win" data-win="3">3 months</button>
+        </div>
+        ${stepperHtml()}
+      </nav>
+      ${state.tab === "region" ? regionView() : state.tab === "detail" ? detailView() : state.tab === "help" ? helpView() : sharingView()}`;
+    }
+    app.innerHTML = `<div class="wrap">${top}${body}
+      <footer class="foot"><span class="synthetic">Synthetic data</span><span>Hack for Hearts 2026 demo. Not real clinics or patients. Requests, offers and sharing settings are kept in this browser only.</span><span class="spacer"></span>${state.me ? `<button class="btn small ghost" data-act="reset">Reset demo</button>` : ""}</footer></div>`;
+    syncMap();
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-act]");
+    if (!el || el.tagName === "SELECT" || el.tagName === "INPUT") return;
+    const a = el.dataset.act;
+    let arc = null;
+    if (a === "pick") { state.me = el.dataset.id; state.tab = "region"; }
+    else if (a === "tab") { state.tab = el.dataset.tab; if (state.tab === "detail" && !state.detail) state.detail = state.me; }
+    else if (a === "detail") { state.detail = el.dataset.id; state.tab = "detail"; }
+    else if (a === "win") { state.win = el.dataset.win; state.month = Math.max(state.month, +state.win - 1); }
+    else if (a === "step") state.month = Math.min(D.months.length - 1, Math.max(+state.win - 1, state.month + +el.dataset.by));
+    else if (a === "accept") {
+      const r = state.requests.find((q) => q.id === el.dataset.req);
+      r.offers[+el.dataset.offer].accepted = true;
+      r.status = "matched";
+      if (map && !mapFailed) { arc = [r.offers[+el.dataset.offer].from, r.from]; state.tab = "region"; } // show the help travelling on the map
+    } else if (a === "withdraw") { state.requests = state.requests.filter((q) => q.id !== el.dataset.req); if (map) map.clearHelpArcs(); }
+    else if (a === "reset") { state.requests = []; state.sharing = {}; state.me = null; state.detail = null; state.sel = null; state.tab = "region"; if (map) map.clearHelpArcs(); }
+    else return;
+    save();
+    render();
+    if (arc && map) map.showHelpArc(arc[0], arc[1], { label: "Help on the way", arrivedLabel: "Help arranged" });
+    if (a !== "step" && a !== "win") window.scrollTo(0, 0);
+  });
+
+  document.addEventListener("change", (e) => {
+    const el = e.target;
+    const a = el.dataset.act;
+    if (a === "switch") { state.me = el.value; state.detail = null; state.sel = null; state.tab = "region"; }
+    else if (a === "detail-select") state.detail = el.value;
+    else if (a === "share") state.sharing[state.me] = Object.assign(shareOf(state.me), { [el.dataset.key]: el.checked });
+    else return;
+    save();
+    render();
+  });
+
+  document.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const v = Object.fromEntries(new FormData(f));
+    if (f.dataset.form === "ask") {
+      const text = `${v.count} × ${v.need}${v.what.trim() ? " for " + v.what.trim() : ""}${v.when.trim() ? ", " + v.when.trim() : ""}`;
+      state.requests.unshift({ id: "q" + Date.now(), region: byId[state.me].region, from: state.me, text, month: monthLabel(state.month), status: "open", offers: [] });
+    } else if (f.dataset.form === "offer") {
+      if (!v.note.trim()) return;
+      state.requests.find((q) => q.id === f.dataset.req).offers.push({ from: state.me, note: v.note.trim(), accepted: false });
+    }
+    save();
+    render();
+  });
+
+  render();
+})();
