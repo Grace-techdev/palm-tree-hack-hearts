@@ -122,7 +122,7 @@ select:focus, input:focus, textarea:focus, button:focus-visible { outline: 2px s
 
 /* 3D map (clinics/map) on the region view */
 .map-slot { margin-bottom: 24px; }
-.map-host { height: 470px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow); background: var(--sand); }
+.map-host { height: 620px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow); background: var(--sand); }
 .tiles.wide .tile { padding: 20px 22px; }
 .tiles.wide .tile.mine { padding: 19px 21px; }
 .tiles.wide .tile-top h3 { font-size: 21px; }
@@ -170,3 +170,15 @@ form.inline input { flex: 1; min-width: 200px; }
 .never { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent) !important; background: var(--accent-tint); border-radius: 999px; padding: 2px 10px; margin-left: 8px; vertical-align: 2px; }
 .foot { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--border); color: var(--secondary); font-size: 14px; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
 @media (max-width: 1000px) { .grid, .detail-grid, .board { grid-template-columns: 1fr; } .tiles { grid-template-columns: 1fr; } .hero h1 { font-size: 40px; } .big-stats { grid-template-columns: repeat(2, 1fr); } }
+
+/* Call families panel (My region) */
+.call-panel { margin-bottom: 24px; border-left: 6px solid var(--teal); }
+.call-hint { color: var(--secondary); margin: -6px 0 14px; max-width: 900px; }
+.call-panel label { display: block; font-weight: 600; font-size: 14px; color: var(--secondary); }
+.call-panel textarea { display: block; width: 100%; margin-top: 6px; font-weight: 400; font-size: 16px; line-height: 1.5; resize: vertical; }
+.call-row { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-top: 14px; }
+.call-row label { flex: 1; min-width: 240px; }
+.call-row input { display: block; width: 100%; margin-top: 6px; font-weight: 400; }
+.call-note { margin-top: 14px; padding: 10px 14px; border-radius: 12px; font-weight: 600; }
+.call-note.ok { background: var(--teal-tint); color: var(--teal); }
+.call-note.bad { background: #F8E9E1; color: #9C4625; }

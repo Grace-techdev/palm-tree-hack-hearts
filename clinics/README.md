@@ -32,7 +32,9 @@ python3 clinics/build_data.py
 
 - `build_data.py` reads `data/clean/` (rows with `exclude_from_counts = Yes` are left out) and writes `data.js`: per clinic, per month, visits, tests, positives and the share treated the same day, for a 1-month and a 3-month window. Only the 43 clinics in the Strep A program are included.
 - **Usual** is the clinic's own count for the same window in the other years, so the July to September dip is allowed for. **Busier** is at least 25% above usual, **quieter** at least 25% below, and a gap of fewer than 3 visits counts as usual.
-- Every count under 5 is replaced before it leaves the script and shows as "<5". No patient, visit or test identifiers and no diagnosis fields are written.
+- Every count under 5 is replaced before it leaves the script and shows as "<5". No patient, visit or test identifiers are written.
+- **Indicators on the map.** "Column shows" switches the column height between visits, visits with skin sores, visits with sore throat, Strep A positive swabs, rheumatic fever (ARF) episodes, new rheumatic heart disease (RHD) diagnoses and heart valve surgery. Each clinic's label lists all of them. Skin sores and sore throat come from the reason recorded for the visit; ARF, RHD and surgery come from the register, counted by the community the person lives in, over the 12 months up to the month shown (they are too rare for a 1 or 3 month window). They leave the script only as counts per clinic, with the same "<5" rule.
+- ARF, RHD and surgery follow infections by months to years. They are context for a clinic, not a measure of what testing did this year.
 - December 2025 is a half month, so trends stop at November 2025.
 - Clinics are listed by name or map position, never ranked. A clinic is compared only with its own history.
 - The 3D map is the module in `clinics/map/` (three.js is vendored, so it works offline). If WebGL is not available the region view falls back to a flat map.
