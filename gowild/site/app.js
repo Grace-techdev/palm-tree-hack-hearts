@@ -15,6 +15,8 @@
   const SVGNS = "http://www.w3.org/2000/svg";
 
   const state = { scope: "ALL", grain: "monthly", win: "last3" };
+  // ?still=1 skips the motion (for screenshots and printing).
+  const STILL = new URLSearchParams(location.search).get("still") === "1";
 
   // ---------- helpers ------------------------------------------------------
   const $ = (id) => document.getElementById(id);
@@ -57,7 +59,7 @@
   function countUp(node, target, decimals, ms) {
     const t0 = performance.now();
     function frame(t) {
-      const k = Math.min(1, (t - t0) / ms);
+      const k = STILL ? 1 : Math.min(1, Math.max(0, t - t0) / ms);
       const e = 1 - Math.pow(1 - k, 3);
       node.textContent = (target * e).toFixed(decimals);
       if (k < 1) requestAnimationFrame(frame);
@@ -116,7 +118,7 @@
     const DUR = 5200; // ms for the lab lane to reach its median
     const t0 = performance.now();
     function frame(t) {
-      const k = Math.min(1, (t - t0) / DUR);
+      const k = STILL ? 1 : Math.min(1, Math.max(0, t - t0) / DUR);
       const ease = k < 1 ? 1 - Math.pow(1 - k, 1.6) : 1;
       const hLab = LAB_H * ease;
       const pctLab = (100 * hLab) / LAB_H;
@@ -345,7 +347,7 @@
         const t0 = performance.now();
         const dec = raw.includes(".") ? 1 : 0;
         (function f(t) {
-          const kk = Math.min(1, (t - t0) / 700);
+          const kk = STILL ? 1 : Math.min(1, Math.max(0, t - t0) / 700);
           const e = 1 - Math.pow(1 - kk, 3);
           span.textContent = (target * e).toLocaleString("en-AU", { minimumFractionDigits: dec, maximumFractionDigits: dec });
           if (kk < 1) requestAnimationFrame(f);
@@ -774,9 +776,19 @@
     initMap();
     initSelect();
     initApproval();
-    renderAll();
+    // Optional URL settings for demos and screenshots: ?scope=C001&map=end
+    const q = new URLSearchParams(location.search);
+    if (q.get("scope") && S[q.get("scope")]) selectScope(q.get("scope"));
+    else renderAll();
+    if (STILL) document.documentElement.classList.add("still");
+    // ?from=story starts the page at that section (screenshots only).
+    if (q.get("from")) {
+      const order = ["clock", "rollout", "story", "readout"];
+      order.slice(0, Math.max(0, order.indexOf(q.get("from")))).forEach((id) => ($(id).style.display = "none"));
+    }
+    if (q.get("map") === "end") { setMapMonth(META.months.length - 1, false); $("rollout").dataset.played = "1"; }
     $("buildInfo").textContent = "Data built " + META.built_at + " from the synthetic dataset; program data runs to " + META.data_end + ".";
-    setTimeout(runRace, 900);
+    setTimeout(runRace, STILL ? 0 : 900);
     const io = new IntersectionObserver((entries) => {
       entries.forEach((en) => {
         if (en.isIntersecting && en.target.id === "rollout" && !en.target.dataset.played) {
@@ -786,6 +798,14 @@
       });
     }, { threshold: 0.45 });
     io.observe($("rollout"));
+    // Demo keys: 1-4 jump to sections, P plays the rollout, R replays the clock.
+    document.addEventListener("keydown", (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+      const ids = { 1: "clock", 2: "rollout", 3: "story", 4: "readout" };
+      if (ids[e.key]) document.getElementById(ids[e.key]).scrollIntoView({ behavior: "smooth" });
+      else if (e.key === "p" || e.key === "P") { document.getElementById("rollout").scrollIntoView({ behavior: "smooth" }); stopPlay(); setMapMonth(0, false); setTimeout(play, 500); }
+      else if (e.key === "r" || e.key === "R") { document.getElementById("clock").scrollIntoView({ behavior: "smooth" }); runRace(); }
+    });
     let rz;
     window.addEventListener("resize", () => {
       clearTimeout(rz);

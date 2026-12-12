@@ -299,6 +299,8 @@ code { font-family: var(--mono); font-size: 0.88em; background: rgba(244,239,230
   .race-scale { margin-left: 150px; margin-right: 80px; }
 }
 
+.still *, .still *::before, .still *::after { transition: none !important; animation: none !important; }
+
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }

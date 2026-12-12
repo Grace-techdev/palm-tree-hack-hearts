@@ -1,0 +1,83 @@
+# Hours, Not Days
+
+**One line:** a one-page Strep A testing dashboard for a remote clinic manager or an ACCHO health team, built around one idea: the test now takes minutes, so the time that is left is in the step from a positive result to treatment.
+
+> **Synthetic data.** Every record is from the Hack for Hearts synthetic dataset (Interfuze, CC BY-NC 4.0). No real people, clinics or communities. The page says so on every screen.
+
+This is Palm Tree's second, separate take on the Bronze brief, made to compare with the team's [Strep A Pulse](../namashworks/README.md). It shares the cleaned data and the data rules, not the design or code.
+
+![Hero: the clock](docs/screenshot-hero.png)
+
+## Run it
+
+No internet, no API key and no libraries are needed. The built data file (`site/data.js`) is committed.
+
+```bash
+# from the repo root
+python3 -m http.server 8796 --directory gowild/site
+```
+
+Then open http://localhost:8796. Use a local server rather than opening the file directly, so the browser loads the data file.
+
+To rebuild the data after `src/clean_data.py` has run (needs pandas):
+
+```bash
+python3 gowild/build_data.py
+```
+
+## What it shows
+
+1. **The clock.** Two lanes race from swab to result: lab culture (median 84 hours) and the clinic analyser (median 0.7 hours, 42 minutes). Then a second bar shows what happened after a positive analyser result: 71% treated the same day, 29% one or two days later. Time to result and time to treatment are shown as two separate steps on purpose.
+2. **Switching on.** A map of the (invented) communities. Press play and each community lights up in the month its analyser arrived (`poct_start_date`), from July 2023 to January 2025. The map carries no scores. Click a community to open its story.
+3. **Your clinic, against its own history.** Pick the whole program, a region or a community.
+   - Four numbers for the read-out period (Sep–Nov 2025, or Dec 2024–Nov 2025), each set against the same months a year earlier: tests (analyser and lab), share positive, time to result, positives treated the same day.
+   - Tests and share positive over time, by month or quarter, with the analyser's arrival marked, the July–September dip shaded and December 2025 marked partial.
+   - When treatment was given after a positive result (same day, 1–2 days, 3+ days), over time.
+   - Before and after the analyser, each community against its own months before it arrived (pooled for the program and regions, never compared with each other).
+4. **Plain-English read-out with an approval step.** A template writes a short read-out for the community health meeting. It starts as a **Draft**. Every number in it is read from the data file, and ticking "Show where each number comes from" shows the field it came from. A named clinic manager (or ACCHO health team lead) ticks that they have read it against the charts and approves it. Only then do Print and Copy unlock. Approval is tied to this community, this period and this data extract, and is kept only on this device.
+
+**Demo keys:** `1` to `4` jump to the four sections, `P` plays the rollout, `R` replays the clock. `?scope=C001` opens a community straight away; `?still=1` turns the motion off.
+
+| The rollout map | A community against its own history |
+|---|---|
+| ![Rollout map](docs/screenshot-map.png) | ![Community view](docs/screenshot-story.png) |
+
+![Read-out with the approval step](docs/screenshot-readout.png)
+
+## What is real and what is computed
+
+| On screen | Where it comes from |
+|---|---|
+| Tests, positives, time to result, days to treatment | Counted and computed by `build_data.py` from `data/clean/gas_visits.csv`, `gas_tests.csv` and `gas_treatment.csv` |
+| Analyser start dates, community and region names, map positions | `data/communities.csv` and `data/regions.csv` (all invented by the dataset makers) |
+| Australia outline | Hand-simplified backdrop in `site/australia.js`, not an accurate coastline |
+| Read-out wording | A fixed template in `site/app.js`. No AI model is called. Numbers are slotted in from `site/data.js` |
+| Approval name and time | Typed by the user in the browser and stored in `localStorage` only |
+
+## Data rules applied
+
+- Same-day duplicate visits (`exclude_from_counts = Yes`) are left out.
+- A test's result is the repeat result if there was a repeat (`final_result`).
+- The 30 tests with no valid analyser result even after a repeat are left out of the share positive.
+- December 2025 ends on 15 December: shown as partial (hatched) and left out of the read-out and the positivity line.
+- Time to result (`result_turnaround_hours`) and time to treatment (`days_to_treatment`, treated positives only) are separate measures. Lab-culture same-day treatment is often given before the result is back, so lab and analyser treatment times are not a like-for-like comparison; the page says so where they meet.
+- Visits dip about 39% every July to September, so the read-out compares with the same months a year earlier, not the month before.
+- **Small numbers are suppressed in `build_data.py`, before anything reaches the browser.** Counts from 1 to 4 become "<5". A share is only given when both its numerator and the rest of its denominator are 5 or more. When counts that add up to a shown total include one under 5, all of them are hidden (otherwise the total would give the small one away); for the treatment chart, 1–2 days and 3+ days are then merged into "1+ days". Communities open in quarters by default for the same reason.
+
+## Ground rules we designed to
+
+- Synthetic data only, said on screen.
+- No patient-level views. Nothing diagnoses or triages anyone.
+- No scores, rankings or league tables. A community is only compared with its own past; the map shows place and analyser status only.
+- Indigenous Data Sovereignty and CARE: the read-out stays a draft until a named person in the community's own service approves it, and the page says the community decides who sees it.
+- No faces, no dot-painting or "Aboriginal-style" art, no Aboriginal language words. Strengths-based wording: "what is working" before "where to look next".
+
+## Files
+
+| Path | What it is |
+|---|---|
+| `build_data.py` | Reads `data/clean/`, applies the rules above, writes `site/data.js` |
+| `site/index.html`, `site/style.css`, `site/app.js` | The page: plain HTML, CSS and JavaScript, system fonts, hand-drawn SVG charts |
+| `site/australia.js` | Simplified outline used behind the map |
+| `site/data.js` | Generated aggregates (committed so the page runs straight away) |
+| `docs/` | Screenshots |
