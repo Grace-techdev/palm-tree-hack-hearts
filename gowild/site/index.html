@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hours, Not Days · Strep A testing read-out (synthetic data)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="synthetic-ribbon" role="note">
+  <strong>Synthetic data.</strong> No real people, clinics or communities. Every number comes from the Hack for Hearts synthetic dataset (Interfuze, CC BY-NC 4.0).
+</div>
+
+<header class="topbar">
+  <a class="brand" href="#top" aria-label="Hours, Not Days: back to top">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="2.5"/>
+      <path d="M20 8 V20 L28 25" fill="none" stroke="var(--analyser)" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <span>Hours, <em>Not Days</em></span>
+  </a>
+  <nav class="topnav" aria-label="Sections">
+    <a href="#clock">The clock</a>
+    <a href="#rollout">Rollout</a>
+    <a href="#story">Your clinic</a>
+    <a href="#readout">Read-out</a>
+  </nav>
+  <div class="scope-chip" id="scopeChip">Whole program</div>
+</header>
+
+<main id="top">
+
+  <!-- 1. HERO: the clock -->
+  <section class="hero" id="clock">
+    <p class="kicker">Strep A testing in remote clinics · Jan 2023 to Nov 2025 · whole program</p>
+    <h1 class="hero-title">
+      A Strep A result used to take
+      <span class="big lab-ink"><span data-count="labH">84</span>&nbsp;hours</span>.
+      <br>At the clinic it now takes
+      <span class="big analyser-ink"><span data-count="poctMin">42</span>&nbsp;minutes</span>.
+    </h1>
+
+    <div class="race" id="race" aria-label="Median time from swab to result">
+      <div class="race-scale" id="raceScale"></div>
+      <div class="lane lane-lab">
+        <div class="lane-label"><span class="swatch lab"></span>Lab culture<small>sample sent away · median <b data-fill="labH">84</b> h</small></div>
+        <div class="track"><div class="fill" id="fillLab"></div><div class="runner" id="runLab"></div></div>
+        <div class="lane-time" id="timeLab">0 h</div>
+      </div>
+      <div class="lane lane-analyser">
+        <div class="lane-label"><span class="swatch analyser"></span>Clinic analyser<small>point-of-care · median <b data-fill="poctH">0.7</b> h</small></div>
+        <div class="track"><div class="fill" id="fillPoct"></div><div class="runner" id="runPoct"></div><div class="done-flag" id="doneFlag">Result ready</div></div>
+        <div class="lane-time" id="timePoct">0 h</div>
+      </div>
+      <button class="replay" id="replay" type="button">Replay</button>
+    </div>
+
+    <div class="then">
+      <h2 class="then-title">But the clock does not stop at the result.</h2>
+      <p class="then-sub">After a <b>positive</b> analyser result, when was treatment given? <span class="muted">(treated positives, whole program)</span></p>
+      <div class="days" id="heroDays"></div>
+      <p class="caveat">Time to result and time to treatment are two different steps, shown separately on purpose. Lab culture treatment times partly reflect treating <em>before</em> the lab result came back, so lab and analyser treatment times are not a like-for-like comparison.</p>
+    </div>
+  </section>
+
+  <!-- 2. ROLLOUT MAP -->
+  <section class="rollout" id="rollout">
+    <div class="rollout-text">
+      <p class="kicker">Switching on, one clinic at a time</p>
+      <h2 class="section-title">The analyser arrived across <span id="rolloutCount" class="analyser-ink">0</span> communities between <span id="rolloutFrom">Jul 2023</span> and <span id="rolloutTo">Jan 2025</span>.</h2>
+      <div class="month-readout"><span id="mapMonth">Jan 2023</span><span class="month-sub"><b id="mapOn">0</b> clinics with an analyser</span></div>
+      <input type="range" id="mapSlider" min="0" max="35" value="0" aria-label="Month">
+      <div class="map-controls">
+        <button type="button" id="mapPlay" class="btn">Play rollout</button>
+        <span class="legend-inline"><span class="lg-ring analyser"></span>Analyser on site</span>
+        <span class="legend-inline"><span class="lg-ring lab"></span>Lab testing</span>
+        <span class="legend-inline"><span class="lg-ring off"></span>Not in program</span>
+      </div>
+      <p class="hint">Click any community to open its own story below. Communities are shown by place only: the map carries no scores, so nobody is ranked.</p>
+    </div>
+    <div class="map-wrap">
+      <svg id="map" role="img" aria-label="Map of program communities lighting up as the analyser arrives"></svg>
+      <div class="map-tip" id="mapTip" hidden></div>
+    </div>
+  </section>
+
+  <!-- 3. DASHBOARD -->
+  <section class="story" id="story">
+    <div class="story-head">
+      <div>
+        <p class="kicker">Your clinic, against its own history</p>
+        <h2 class="scope-title" id="scopeTitle">Whole program</h2>
+        <p class="scope-sub" id="scopeSub"></p>
+      </div>
+      <div class="controls">
+        <label class="ctl">
+          <span>Show</span>
+          <select id="scopeSelect"></select>
+        </label>
+        <div class="ctl">
+          <span>Chart by</span>
+          <div class="seg" role="radiogroup" aria-label="Chart grain">
+            <button type="button" data-grain="monthly" class="on">Month</button>
+            <button type="button" data-grain="quarterly">Quarter</button>
+          </div>
+        </div>
+        <div class="ctl">
+          <span>Read-out covers</span>
+          <div class="seg" role="radiogroup" aria-label="Read-out period">
+            <button type="button" data-window="last3" class="on">Sep–Nov 2025</button>
+            <button type="button" data-window="last12">Dec 2024–Nov 2025</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h3>Tests and share positive, over time</h3>
+        <div class="legend">
+          <span><i class="sw analyser"></i>Analyser tests</span>
+          <span><i class="sw lab"></i>Lab culture tests</span>
+          <span><i class="sw mixed"></i>Split hidden (small numbers)</span>
+          <span><i class="ln"></i>Share positive</span>
+          <span><i class="sw season"></i>Jul–Sep: fewer visits every year</span>
+        </div>
+      </div>
+      <div class="chart" id="chartTests"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>After a positive result: when treatment was given</h3>
+          <div class="legend">
+            <span><i class="sw d0"></i>Same day</span>
+            <span><i class="sw d12"></i>1–2 days later</span>
+            <span><i class="sw d3"></i>3+ days later</span>
+          </div>
+        </div>
+        <div class="chart" id="chartTreat"></div>
+        <p class="caveat small">Share of treated positive tests. Before the analyser, many same-day treatments were given before the lab result was back.</p>
+      </div>
+      <div class="panel own" id="ownPanel"></div>
+    </div>
+  </section>
+
+  <!-- 4. READ-OUT + APPROVAL -->
+  <section class="readout-sec" id="readout">
+    <div class="readout-side">
+      <p class="kicker">Plain-English read-out</p>
+      <h2 class="section-title">Nothing leaves the clinic until a person says yes.</h2>
+      <ol class="steps" id="steps">
+        <li data-step="1"><b>Drafted from the data</b><span>Written from a template. Every number is read from the data file, not typed.</span></li>
+        <li data-step="2"><b>Numbers checked</b><span id="checkText">Each number is traced back to its source field.</span></li>
+        <li data-step="3"><b>Approved by the clinic manager</b><span>A named person reads it against the charts and approves it for this community and period.</span></li>
+        <li data-step="4"><b>Shared by the community's choice</b><span>Print or copy unlocks only after approval.</span></li>
+      </ol>
+      <div class="care">
+        <h4>Whose data is this?</h4>
+        <p>This community's data belongs to the community. The read-out stays a draft on this device until the clinic manager approves it, and the community decides who sees it. The page compares a community only with its own past, never with other communities.</p>
+      </div>
+    </div>
+
+    <article class="memo" id="memo" aria-live="polite">
+      <div class="memo-stamp" id="stamp">Draft</div>
+      <header class="memo-head">
+        <p class="memo-kind">Strep A testing · read-out for the community health meeting</p>
+        <h3 id="memoTitle">Whole program</h3>
+        <p class="memo-period" id="memoPeriod"></p>
+      </header>
+      <div class="memo-body" id="memoBody"></div>
+      <label class="show-src"><input type="checkbox" id="showSrc"> Show where each number comes from</label>
+      <footer class="memo-foot">
+        <div class="approve" id="approveBox">
+          <label>Approved by <input type="text" id="approver" placeholder="Name" autocomplete="off"></label>
+          <label>Role
+            <select id="approverRole">
+              <option>Clinic manager</option>
+              <option>ACCHO health team lead</option>
+            </select>
+          </label>
+          <label class="tick"><input type="checkbox" id="approveTick"> I have read this against the charts and it is right to share with the community health meeting.</label>
+          <button type="button" class="btn primary" id="approveBtn" disabled>Approve read-out</button>
+        </div>
+        <div class="approved" id="approvedBox" hidden>
+          <p id="approvedText"></p>
+          <div class="share-row">
+            <button type="button" class="btn" id="printBtn">Print</button>
+            <button type="button" class="btn" id="copyBtn">Copy text</button>
+            <button type="button" class="linkish" id="withdrawBtn">Withdraw approval</button>
+          </div>
+        </div>
+        <p class="memo-fine">Synthetic data. Aggregates only: counts under 5 are shown as "&lt;5" or hidden. Nothing here is about an individual, and nothing diagnoses or triages anyone.</p>
+      </footer>
+    </article>
+  </section>
+
+  <footer class="site-foot">
+    <div>
+      <h4>How the numbers are made</h4>
+      <ul>
+        <li>Built from <code>data/clean/</code> by <code>gowild/build_data.py</code>. Same-day duplicate visits are left out.</li>
+        <li>A test's result is the repeat result if there was a repeat. Tests that never gave a valid analyser result are left out of the share positive.</li>
+        <li>Time to result = hours from swab to result. Time to treatment = days from the visit to treatment, for treated positive tests. Two separate measures.</li>
+        <li>December 2025 has data to 15 December only, so it is marked partial and left out of the read-out.</li>
+        <li>Visits dip every July to September, so the read-out compares with the same months a year earlier, not the month before.</li>
+        <li>Counts from 1 to 4 show as "&lt;5". Shares are hidden when they could give a small count away.</li>
+      </ul>
+    </div>
+    <div>
+      <h4>Ground rules</h4>
+      <ul>
+        <li>Synthetic data only. Community and clinic names are invented.</li>
+        <li>No patient-level views. No diagnosing or triaging.</li>
+        <li>No scores, rankings or league tables of communities.</li>
+        <li>Designed with Indigenous Data Sovereignty and the CARE principles in mind.</li>
+      </ul>
+      <p class="muted small" id="buildInfo"></p>
+    </div>
+  </footer>
+</main>
+
+<div class="tip" id="tip" hidden></div>
+
+<script src="data.js"></script>
+<script src="australia.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
