@@ -6,6 +6,8 @@
 
   var DATA = window.COMMUNITY_DATA;
   var KEY = "palm-tree-community";
+  var ALERT_KEY = "palm-tree-alert-optin";   // holds the community id when the family opted in
+  var ALERT_EVENT = "palm-tree:alert-optin"; // fired on window when the choice changes
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July",
     "August", "September", "October", "November", "December"];
 
@@ -92,6 +94,48 @@
     toast.classList.add("show");
     clearTimeout(showToast.t);
     showToast.t = setTimeout(function () { toast.classList.remove("show"); }, ms || 2600);
+  }
+
+  /* ---------- alert opt-in (hook for the family alert call module in alerts/) ---------- */
+
+  function optedIn() {
+    try { return !!state.community && localStorage.getItem(ALERT_KEY) === state.community; }
+    catch (err) { return false; }
+  }
+
+  function alertDetail() {
+    var c = state.community && community();
+    return {
+      optedIn: optedIn(),
+      communityId: c ? c.id : null,
+      communityName: c ? c.name : null,
+      clinic: c ? c.clinic : null
+    };
+  }
+
+  function announceOptIn() {
+    try { window.dispatchEvent(new CustomEvent(ALERT_EVENT, { detail: alertDetail() })); }
+    catch (err) { /* old browser */ }
+  }
+
+  function setOptIn(on) {
+    try {
+      if (on) { localStorage.setItem(ALERT_KEY, state.community); } else { localStorage.removeItem(ALERT_KEY); }
+    } catch (err) { /* private mode */ }
+    announceOptIn();
+  }
+
+  function alertCard(c) {
+    var on = optedIn();
+    return '<section class="card alert-card" id="alert-optin">' +
+      '<div class="switch-row">' +
+        '<div><h3 id="alert-label">Get a call if something serious happens in my community</h3>' +
+        '<p class="small" id="alert-help">' + (on
+          ? "On. " + esc(c.clinic) + " can ring this phone with a short spoken message."
+          : "Off. Turn on and " + esc(c.clinic) + " can ring this phone with a short spoken message.") + '</p></div>' +
+        '<button class="switch' + (on ? " on" : "") + '" id="alert-switch" role="switch" aria-checked="' + on +
+          '" aria-labelledby="alert-label" aria-describedby="alert-help"><i></i></button>' +
+      '</div></section>';
   }
 
   /* ---------- screens ---------- */
@@ -210,6 +254,7 @@
       '<button class="cta" id="go-look">' + ICON.clinic +
         '<span><b data-speak>Sores or a sore throat? Come in and get checked.</b>' +
         '<span data-speak>' + esc(c.clinic) + '. ' + (hasPoct(c) ? "The test takes about an hour." : "Come in early.") + '</span></span></button>' +
+      alertCard(c) +
       '<section class="card"><h3>How it has been going</h3>' +
         '<p data-speak>' + trend + '</p>' +
         '<div class="dots" role="img" aria-label="Level for each of the last ' + run.length + ' months">' + bars + '</div>' +
@@ -383,10 +428,21 @@
     document.getElementById("change").addEventListener("click", function () {
       stopSpeaking();
       state.community = null;
-      try { localStorage.removeItem(KEY); } catch (err) { /* private mode */ }
+      try { localStorage.removeItem(KEY); localStorage.removeItem(ALERT_KEY); } catch (err) { /* private mode */ }
+      announceOptIn();
       render();
       screen.scrollTop = 0;
     });
+    var sw = document.getElementById("alert-switch");
+    if (sw) {
+      sw.addEventListener("click", function () {
+        var top = screen.scrollTop;
+        setOptIn(!optedIn());
+        render();
+        screen.scrollTop = top;
+        showToast(optedIn() ? "Calls are on for " + community().name + "." : "Calls are off.");
+      });
+    }
     var sp = document.getElementById("speak");
     if (sp) { sp.addEventListener("click", speak); }
     document.getElementById("share").addEventListener("click", share);
@@ -414,5 +470,17 @@
     } catch (err) { /* private mode */ }
   }
   window.addEventListener("pagehide", stopSpeaking);
+
+  // Small public hook so the alert call module can read the family's choice
+  // and mount its incoming-call screen inside the phone (#alert-mount).
+  window.PalmTreeCommunity = {
+    alertKey: ALERT_KEY,
+    alertEvent: ALERT_EVENT,
+    current: alertDetail,
+    setOptIn: function (on) { if (state.community) { setOptIn(!!on); render(); } },
+    mount: function () { return document.getElementById("alert-mount"); }
+  };
+
   render();
+  announceOptIn();
 })();

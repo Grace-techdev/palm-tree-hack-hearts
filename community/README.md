@@ -41,3 +41,11 @@ Other good examples: `#C001` Boab Hill (about usual), `#C055` Sandy Valley (smal
 - Each update carries "Shared by <clinic> on <date>": the clinic decides what goes out. In this demo the date is the first weekday of the following month.
 - December 2025 is a half month in the data, so the latest update is November 2025.
 - "Synthetic data" is marked on every screen. No faces and no cultural artwork.
+
+## Hook for the family alert call module (`alerts/`)
+
+The "This month" screen has an opt-in switch: "Get a call if something serious happens in my community". This app only stores the choice; the alert module does the rest.
+
+- Choice: `localStorage["palm-tree-alert-optin"]` holds the community id (for example `C050`) when on, and is removed when off or when the family changes community.
+- Event: `window` gets a `palm-tree:alert-optin` event on load and on every change, with `detail = { optedIn, communityId, communityName, clinic }`.
+- API: `window.PalmTreeCommunity.current()` returns the same object, `.setOptIn(true|false)` changes it, `.mount()` returns `#alert-mount`, an empty layer covering the whole phone (above the tabs) for the incoming-call screen. The layer ignores clicks until something is put in it.
