@@ -12,6 +12,7 @@ From the repo root (the pipelines read the shared `data/` folder at the top of t
 cd namashworks
 python pipeline/build_metrics.py      # ../data/*.csv  ->  docs/data/metrics.js
 python pipeline/build_silver.py       # ../data/*.csv + HL7  ->  docs/data/silver.js
+python pipeline/build_gold.py         # ../data HL7  ->  docs/data/feed.js (live replay)
 python -m http.server 8765 --directory docs
 ```
 
@@ -84,6 +85,46 @@ Two more tabs, built by `python pipeline/build_silver.py` (writes `docs/data/sil
 - That the analyser reduced ARF.
 - That any community is better or worse than another (nothing is ranked).
 - That a quiet spell means fewer infections: it may mean fewer visits, or data not arriving.
+
+## Gold: from data to a trusted update the community can keep
+
+`python pipeline/build_gold.py` writes `docs/data/feed.js`.
+
+### Write-up tab: AI writes the words, the page checks the numbers, a person says yes
+
+1. **The facts.** For the chosen area and period, the page lists every figure computed from the data.
+2. **Draft the words.**
+   - "Copy prompt for Claude" builds a prompt that holds **only those aggregate facts** and rules: no other numbers, no ranking, no claims about cause or rheumatic fever, nothing about individuals. The clinic pastes it into its own approved AI tool, so no person-level data ever goes in.
+   - "Use our plain-English draft" gives a starting draft with no AI at all.
+3. **Every number checked.** Each number in the pasted draft is matched against the facts:
+   - **green:** matches a fact
+   - **red:** not in the data, so a likely AI mistake
+   - **yellow:** wording to review: ranking words ("best", "worst"), claims about cause ("because of", "led to"), mentions of rheumatic fever, anything that looks like a person or sample ID, or clinical advice
+   - dates are ignored
+4. **A person says yes.**
+   - Approval is **blocked** while any number is red.
+   - Yellow wording must be ticked as reviewed first.
+   - Approval records who approved and when.
+   - Only an approved write-up can be printed, as a one-page update for the community, stating that "This data belongs to the community."
+
+### Live feed tab: the analyser feed as an early warning
+
+Replays the **raw HL7 messages** from 1 Aug to 15 Dec 2025 (1,194 messages) as if they were arriving now. The browser:
+- parses each HL7 message itself
+- **catches resent duplicates** by message ID (9 in this window)
+- shows times in **clinic local time**
+- warns when a result arrives more than 30 minutes late, or a run fails twice in a row
+- raises a **silent-analyser alert** after at least 3 weeks with no results, when a gap that long would happen less than 1 time in 1,000 at that analyser's usual pace (learned only from the 6 months *before* the replay), and clears it when results resume. A looser 1-in-100 rule raised 20 alerts in 4.5 months, mostly holiday quiet, which would teach staff to ignore them.
+
+Saltwater Island's long silence from September 2025 shows up as it happens.
+
+## Two-minute demo
+
+1. **Overview** (20 s): pick Boab Hill, then All. "A clinic manager sees tests, positivity and days to treatment. The read-out is a draft until they approve it."
+2. **Did the analyser help?** (30 s): "Treatment went from 3.2 days to under half a day, while lab-only communities stayed flat. Rheumatic fever: we do not claim a change, and here is why."
+3. **Can we trust the data?** (25 s): "We parsed the raw analyser feed. It had 39 resent duplicates. Bluebush Ridge's analyser was down from March to May. Billabong Point went quiet. No clinic is singled out by chance."
+4. **Write-up** (30 s): paste an AI draft. "This 75% isn't in the data, so it's red and approval is blocked. 'Because of' gets flagged. Fix it, approve it, print it for the community."
+5. **Live feed** (15 s): press Play. "Duplicates caught, silent analysers flagged as it happens."
 
 ## Checks
 

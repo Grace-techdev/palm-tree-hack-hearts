@@ -113,6 +113,8 @@ tr.sel td { background: var(--accent-wash); }
     <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
     <button role="tab" data-tab="impact" aria-selected="false">Did the analyser help?</button>
     <button role="tab" data-tab="trust" aria-selected="false">Can we trust the data?</button>
+    <button role="tab" data-tab="report" aria-selected="false">Write-up</button>
+    <button role="tab" data-tab="live" aria-selected="false">Live feed</button>
   </nav>
 
   <div class="filters">
@@ -122,6 +124,8 @@ tr.sel td { background: var(--accent-wash); }
 
   <div id="tab-impact" class="tabpanel" hidden></div>
   <div id="tab-trust" class="tabpanel" hidden></div>
+  <div id="tab-report" class="tabpanel" hidden></div>
+  <div id="tab-live" class="tabpanel" hidden></div>
 
   <div id="tab-overview" class="tabpanel">
   <section class="tiles" aria-label="Key figures">
@@ -181,6 +185,7 @@ tr.sel td { background: var(--accent-wash); }
 
 <script src="data/metrics.js"></script>
 <script src="data/silver.js"></script>
+<script src="data/feed.js"></script>
 <script>
 "use strict";
 const M = window.METRICS;
@@ -454,6 +459,7 @@ function render() {
   const area = byId[$("area").value], p = $("period").value;
   history.replaceState(null, "", `#tab=${window.TAB || "overview"}&area=${area.id}&period=${p}`);
   if (window.renderSilver) window.renderSilver(area);
+  if (window.renderGold) window.renderGold(area, p);
   const idx = periodIdx(p), pi = priorIdx(idx);
   const cur = stats(area, idx), prev = pi ? stats(area, pi) : null;
 
@@ -487,6 +493,8 @@ window.addEventListener("hashchange", () => {
 });
 let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 150); });
 </script>
+<script src="gold-ui.js"></script>
 <script src="silver-ui.js"></script>
+<div id="print-area"></div>
 </body>
 </html>

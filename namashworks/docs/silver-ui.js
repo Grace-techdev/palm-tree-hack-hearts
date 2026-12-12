@@ -14,8 +14,9 @@
   function setTab(t) {
     window.TAB = t;
     document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
-    ["overview", "impact", "trust"].forEach(k => { $("tab-" + k).hidden = k !== t; });
-    $("period-wrap").hidden = t !== "overview";
+    document.querySelectorAll(".tabs button").forEach(b => { $("tab-" + b.dataset.tab).hidden = b.dataset.tab !== t; });
+    $("period-wrap").hidden = !(t === "overview" || t === "report");
+    $("area").parentElement.hidden = t === "live";
     render();
   }
   window.setTab = setTab;
