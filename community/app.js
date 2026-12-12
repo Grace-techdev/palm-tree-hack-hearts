@@ -29,16 +29,19 @@
   var LEVELS = {
     more: {
       word: "More than usual",
+      forecast: "High",
       say: "More families than usual came to the clinic with skin sores or sore throats. Now is a good time to look at your kids' skin and ask about sore throats.",
       short: "more than usual"
     },
     usual: {
       word: "About usual",
+      forecast: "Normal",
       say: "About the usual number of families came to the clinic with skin sores or sore throats. Keep looking at skin and asking about sore throats.",
       short: "about usual"
     },
     less: {
       word: "Less than usual",
+      forecast: "Low",
       say: "Fewer families than usual came to the clinic with skin sores or sore throats. That can mean less sickness around, or that it was hard to get to the clinic. Sores and sore throats still need a check.",
       short: "less than usual"
     }
@@ -49,6 +52,9 @@
     usual: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.500h14M5 14.500h14"/></svg>',
     less: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 5 5 4-4 7 8"/><path d="M14.500 17H20v-5.500"/></svg>',
     phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 3.500h3l1.500 4-2 1.500a11 11 0 0 0 6 6l1.500-2 4 1.500v3a2 2 0 0 1-2 2A15.500 15.500 0 0 1 4.500 5.500a2 2 0 0 1 2-2z"/></svg>',
+    wx_more: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="11"/><g class="rays"><path d="M32 7v8M32 49v8M7 32h8M49 32h8M14.300 14.300l5.700 5.700M44 44l5.700 5.700M14.300 49.700 20 44M44 20l5.700-5.700"/></g></svg>',
+    wx_usual: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="41" cy="22" r="8"/><path d="M41 7v4M56 22h-4M51.600 11.400l-2.800 2.800M30.400 11.400l2.800 2.800"/><path class="cloud" d="M19 52h26a9 9 0 0 0 .8-18 13 13 0 0 0-25-3A10.500 10.500 0 0 0 19 52z"/></svg>',
+    wx_less: '<svg viewBox="0 0 64 64" aria-hidden="true"><path class="cloud" d="M17 46h28a10 10 0 0 0 .9-20 14.500 14.500 0 0 0-27.900-3.300A11.700 11.700 0 0 0 17 46z"/></svg>',
     pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>',
     chevron: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>',
     back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>',
@@ -257,14 +263,19 @@
     var L = LEVELS[u.level];
     var isNow = state.month === DATA.now;
 
-    // Last 12 months of levels, ending at the chosen month.
+    // Forecast strip: the last 12 months ending at the chosen month, with the
+    // same month a year earlier shown faintly underneath.
     var from = Math.max(0, idx - 11);
     var run = DATA.months.slice(from, idx + 1);
-    var bars = run.map(function (ym) {
+    var strip = run.map(function (ym, i) {
       var lv = c.updates[ym].level;
-      return '<div class="col' + (ym === state.month ? " now" : "") + '" title="' + monthLabel(ym) + ": " +
-        LEVELS[lv].short + '"><div class="bar ' + lv + '"></div><div class="lab">' +
-        monthName(ym).slice(0, 1) + '</div></div>';
+      var lastYm = (Number(ym.slice(0, 4)) - 1) + ym.slice(4);
+      var last = c.updates[lastYm];
+      return '<div class="fc-col' + (ym === state.month ? " now" : "") + '" style="--i:' + i + '" title="' +
+        monthLabel(ym) + ": " + LEVELS[lv].forecast + (last ? ". A year earlier: " + LEVELS[last.level].forecast : "") + '">' +
+        '<span class="fc-m">' + monthName(ym).slice(0, 1) + '</span>' +
+        '<span class="fc-pill ' + lv + '"><i></i></span>' +
+        '<span class="fc-last ' + (last ? last.level : "none") + '"><i></i></span></div>';
     }).join("");
 
     var streak = 1;
@@ -296,30 +307,39 @@
         Math.round(46 * s.rel / maxRel) + 'px"></div><div class="lab">' + s.month.slice(0, 1) + '</div></div>';
     }).join("");
 
-    screen.innerHTML = topbar(c) + callLine() +
-      '<div class="stepper">' +
-        '<button id="prev" aria-label="Earlier month"' + (idx === 0 ? " disabled" : "") + '>' + ICON.back + '</button>' +
-        '<div class="when">' + monthLabel(state.month) + '<small>' + (isNow ? "Latest update" : "Earlier update") + '</small></div>' +
-        '<button id="next" aria-label="Later month"' + (isNow ? " disabled" : "") + '>' + ICON.chevron + '</button>' +
-      '</div>' +
-      '<p class="kicker" data-speak>' + (isNow ? "This month" : monthName(state.month)) + " in " + esc(c.name) + '</p>' +
-      '<h1 class="title" data-speak>Skin sores and sore throats</h1>' +
-      '<section class="level ' + u.level + '">' +
-        '<div class="level-row">' +
-          '<div class="level-icon" aria-hidden="true">' + ICON[u.level] + '</div>' +
-          '<div><div class="level-word" data-speak>' + L.word + '.</div>' +
-          '<div class="level-sub">for ' + esc(c.name) + ' at this time of year</div></div>' +
+    screen.innerHTML =
+      '<section class="fc-hero ' + u.level + '">' +
+        '<div class="fc-top"><div class="place">' + ICON.pin + '<span>' + esc(c.name) + '</span></div>' +
+          '<button class="link-btn" id="change">Change</button></div>' +
+        '<div class="fc-step">' +
+          '<button id="prev" aria-label="Earlier month"' + (idx === 0 ? " disabled" : "") + '>' + ICON.back + '</button>' +
+          '<div class="when">' + monthLabel(state.month) + '<small>' + (isNow ? "Latest update" : "Earlier update") + '</small></div>' +
+          '<button id="next" aria-label="Later month"' + (isNow ? " disabled" : "") + '>' + ICON.chevron + '</button>' +
         '</div>' +
-        '<p class="say" data-speak>' + L.say + '</p>' +
+        '<div class="fc-main">' +
+          '<div class="fc-words">' +
+            '<h1 class="fc-head" data-speak><span class="fc-label">Strep A<span class="vh">: </span></span>' +
+              '<span class="fc-level">' + L.forecast + '</span></h1>' +
+            '<p class="fc-sub" data-speak>' + L.word + ' for ' + esc(c.name) + ' this time of year</p>' +
+          '</div>' +
+          '<div class="fc-icon">' + ICON["wx_" + u.level] + '</div>' +
+        '</div>' +
+        '<div class="fc-band">' + ICON.check + '<span data-speak>Shared by ' + esc(c.clinic) + ' on ' + u.shared_on + '.</span></div>' +
       '</section>' +
-      '<div class="shared">' + ICON.check + '<span data-speak>Shared by ' + esc(c.clinic) + ' on ' + u.shared_on + '.</span></div>' +
-      '<button class="cta" id="go-look">' + ICON.clinic +
-        '<span><b data-speak>Sores or a sore throat? Come in and get checked.</b>' +
-        '<span data-speak>' + esc(c.clinic) + '. ' + (hasPoct(c) ? "The test takes about an hour." : "Come in early.") + '</span></span></button>' +
-      '<section class="card"><h3>How it has been going</h3>' +
-        '<p data-speak>' + trend + '</p>' +
-        '<div class="dots" role="img" aria-label="Level for each of the last ' + run.length + ' months">' + bars + '</div>' +
-        '<div class="legend"><span class="more"><i></i>More than usual</span><span class="usual"><i></i>About usual</span><span class="less"><i></i>Less</span></div>' +
+      '<section class="card fc-card">' +
+        '<h3>Your community, month by month</h3>' +
+        '<div class="fc-strip" role="img" aria-label="Level for each of the last ' + run.length +
+          ' months, with the same month a year earlier underneath">' + strip + '</div>' +
+        '<div class="legend fc-legend"><span class="more"><i></i>High</span><span class="usual"><i></i>Normal</span>' +
+          '<span class="less"><i></i>Low</span><span class="lastyear"><i></i>A year earlier</span></div>' +
+        '<p class="fc-trend" data-speak>' + trend + '</p>' +
+      '</section>' +
+      '<button class="cta fc-cta" id="go-look">' + ICON.clinic +
+        '<span><b data-speak>Sores or a sore throat? Come in today.</b>' +
+        '<span data-speak>' + esc(c.clinic) + ' · ' + (hasPoct(c) ? "results in about an hour" : "come in early, swabs go to a lab") + '</span></span></button>' +
+      callLine() +
+      '<section class="card"><h3>What this means</h3>' +
+        '<p data-speak>' + L.say + '</p>' +
         '<p class="small" style="margin-top:10px">' + visits + ' Each month looks at three months together and compares them with the same months in other years.</p>' +
       '</section>' +
       '<section class="card"><h3>Time of year</h3>' +

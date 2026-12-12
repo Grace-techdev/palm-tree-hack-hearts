@@ -296,3 +296,72 @@ button:focus-visible, .search:focus-visible { outline: 3px solid var(--primary);
 .primary-btn:disabled { opacity: 0.45; cursor: default; }
 .primary-btn svg { width: 24px; height: 24px; }
 .link-center { display: block; margin: 8px auto 4px; padding: 12px 16px; font-size: 17px; }
+
+/* ---------- "This month" as a forecast screen ---------- */
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fc-hero { margin: -18px -20px 0; padding: 14px 20px 0; --fc-bg: var(--usual); --fc-deep: #3d7655; --fc-ink: #fff; --fc-band: var(--usual-tint); --fc-band-ink: var(--usual-text); background: var(--fc-bg); color: var(--fc-ink); }
+.fc-hero.more { --fc-bg: var(--more); --fc-deep: var(--accent); --fc-ink: #33200a; --fc-band: var(--accent); --fc-band-ink: #fff; }
+.fc-hero.less { --fc-bg: var(--less); --fc-deep: #55748b; --fc-ink: #fff; --fc-band: var(--less-tint); --fc-band-ink: var(--less-text); }
+.fc-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fc-hero .place { color: inherit; font-size: 16px; }
+.fc-hero .place svg, .fc-hero .link-btn { color: inherit; }
+.fc-step { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.24); }
+.fc-step button { width: 44px; height: 44px; border-radius: 50%; border: none; background: rgba(255, 255, 255, 0.5); color: inherit; display: grid; place-items: center; flex: none; }
+.fc-step button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.8); color: var(--text); }
+.fc-step button:disabled { opacity: 0.35; cursor: default; }
+.fc-step svg { width: 20px; height: 20px; stroke-width: 2.25; }
+.fc-step .when { text-align: center; font-family: var(--head); font-weight: 700; font-size: 18px; line-height: 1.2; }
+.fc-step .when small { display: block; font-family: var(--body); font-weight: 600; font-size: 13px; opacity: 0.85; }
+.fc-main { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 22px 0 24px; }
+.fc-words { min-width: 0; }
+.fc-head { font-family: var(--head); font-weight: 700; line-height: 1; }
+.fc-label { display: block; font-size: 24px; letter-spacing: 0.01em; opacity: 0.92; }
+.fc-level { display: block; font-size: 84px; letter-spacing: -0.02em; line-height: 1; margin-top: 2px; }
+.fc-sub { font-size: 18px; font-weight: 600; line-height: 1.35; margin-top: 10px; }
+.fc-icon { width: 124px; height: 124px; flex: none; border-radius: 50%; background: var(--fc-deep); color: #fff; display: grid; place-items: center; }
+.fc-icon svg { width: 84px; height: 84px; stroke-width: 2; }
+.fc-icon svg .cloud { fill: var(--fc-deep); }
+.fc-icon svg .rays { transform-box: fill-box; transform-origin: center; }
+.fc-band { display: flex; align-items: center; gap: 8px; margin: 0 -20px; padding: 11px 20px; background: var(--fc-band); color: var(--fc-band-ink); font-size: 14.5px; font-weight: 600; line-height: 1.35; }
+.fc-band svg { width: 19px; height: 19px; flex: none; }
+
+.fc-card { margin-top: 18px; }
+.fc-strip { display: flex; gap: 5px; margin-top: 12px; }
+.fc-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.fc-m { font-size: 12.5px; line-height: 1; font-weight: 600; color: var(--text-2); }
+.fc-pill, .fc-last { position: relative; width: 100%; border-radius: 999px; background: #f4eee4; }
+.fc-pill { height: 62px; }
+.fc-last { height: 34px; background: #f8f4ec; }
+.fc-pill i, .fc-last i { position: absolute; left: 50%; border-radius: 50%; transform: translateX(-50%); }
+.fc-pill i { width: 16px; height: 16px; }
+.fc-last i { width: 9px; height: 9px; opacity: 0.5; }
+.fc-pill.more i, .fc-last.more i { top: 5px; background: var(--more); }
+.fc-pill.usual i, .fc-last.usual i { top: calc(50% - 8px); background: var(--usual); }
+.fc-last.usual i { top: calc(50% - 4.5px); }
+.fc-pill.less i, .fc-last.less i { bottom: 5px; background: var(--less); }
+.fc-last.none i { display: none; }
+.fc-col.now .fc-pill { background: var(--card); box-shadow: 0 0 0 2px var(--text); }
+.fc-col.now .fc-m { color: var(--text); font-weight: 800; }
+.fc-legend i { width: 12px; height: 12px !important; border-radius: 50% !important; vertical-align: -1px; }
+.fc-legend .lastyear i { width: 8px; height: 8px !important; background: var(--text-2); opacity: 0.5; vertical-align: 0; }
+.fc-trend { margin-top: 12px; font-size: 18px; }
+.fc-cta { margin-top: 18px; padding: 22px 20px; }
+.fc-cta b { font-size: 24px; line-height: 1.2; }
+.fc-cta span span { font-size: 17px; margin-top: 6px; color: rgba(255, 255, 255, 0.92); }
+.fc-cta + .calls { margin: 12px 0 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes fc-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes fc-pop { from { opacity: 0; transform: scale(0.86); } to { opacity: 1; transform: none; } }
+  @keyframes fc-spin { to { transform: rotate(360deg); } }
+  .fc-head, .fc-sub, .fc-band span { animation: fc-rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .fc-sub { animation-delay: 0.08s; }
+  .fc-icon { animation: fc-pop 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.05s both; }
+  .fc-icon svg .rays { animation: fc-spin 40s linear infinite; }
+  .fc-col { animation: fc-rise 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(0.12s + var(--i) * 0.025s); }
+  .fc-cta, .fc-cta + .calls { animation: fc-rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s both; }
+}
+/* "Normal" is the longest level word: keep it clear of the icon on narrow phones. */
+.fc-icon { width: 112px; height: 112px; }
+.fc-icon svg { width: 76px; height: 76px; }
+.fc-hero.usual .fc-level { font-size: 58px; margin-top: 6px; }

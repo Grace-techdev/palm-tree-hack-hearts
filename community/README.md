@@ -19,9 +19,9 @@ Open http://localhost:5192. No install and no network needed (plain HTML, CSS an
 ## 60-second demo path
 
 1. Open http://localhost:5192 on the laptop: the phone shows in a frame. Choose **Ghost Gum Lagoon** (the choice is remembered; "Change" goes back), then "Yes, call me" on the one-time "Stay in the loop" step.
-2. **This month** (November 2025): "More than usual" for this community at this time of year, "Shared by Ghost Gum Lagoon Health Centre on 2 December 2025". Point at the 12-month strip (four months in a row) and the time-of-year card.
+2. **This month** (November 2025) reads like a weather forecast: a full-width ochre hero "Strep A: High" (more than usual for this community at this time of year) with "Shared by Ghost Gum Lagoon Health Centre on 2 December 2025". Under it, "Your community, month by month": the last 12 months as pills with a level dot (four highs in a row), and the same months a year earlier, faint. High / Normal / Low are the same levels as more than / about / less than usual.
 3. Press the left arrow (or the round button) to step back through earlier months and watch the level change. Right arrow returns to the latest update.
-4. Tap the dark "Come in and get checked" button: **Look out for** shows skin sores and sore throat, then "come to Ghost Gum Lagoon Health Centre. The test takes about an hour and treatment can start the same day."
+4. Tap the teal "Come in today" card: **Look out for** shows skin sores and sore throat, then "come to Ghost Gum Lagoon Health Centre. The test takes about an hour and treatment can start the same day."
 5. **Clinic** tab: on-the-spot testing since 1 May 2024, who shares the updates, and what the app does not do.
 6. **Read aloud** speaks the screen; **Share with family** opens the share sheet (or copies the message).
 
