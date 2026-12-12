@@ -25,7 +25,7 @@
 
   var CSS = [
     '.cmap{position:relative;width:100%;height:100%;min-height:320px;overflow:hidden;border-radius:inherit;font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;color:#2B2A27;user-select:none;-webkit-user-select:none}',
-    '.cmap--day{background:radial-gradient(ellipse at 50% 38%,#FFFDF8 0%,#FAF6EF 55%,#F1E6D4 100%)}',
+    '.cmap--day{background:radial-gradient(ellipse at 50% 40%,#FDFAF4 0%,#FAF6EF 50%,#EFE3CF 100%)}',
     '.cmap--night{background:radial-gradient(ellipse at 50% 36%,#237B76 0%,#185956 48%,#0D3836 100%)}',
     '.cmap canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;outline:none}',
     '.cmap canvas.is-hot{cursor:pointer}',
@@ -40,7 +40,10 @@
     '.cmap-clabel .dot,.cmap-legend .dot,.cmap-tip .dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}',
     '.cmap-clabel .n{display:block;font-size:11.5px;color:#6B655C;margin-top:2px}',
     '.cmap-clabel .me{display:inline-block;background:#C8643B;color:#fff;font:700 10px/1 system-ui;letter-spacing:.04em;text-transform:uppercase;padding:3px 6px;border-radius:999px;margin-bottom:4px}',
-    '.cmap-clabel:after{content:"";position:absolute;left:50%;bottom:-6px;width:10px;height:10px;background:#fff;border-right:1px solid #EADFCF;border-bottom:1px solid #EADFCF;transform:translateX(-50%) rotate(45deg)}',
+    '.cmap-lead{height:0;border-top:2px solid #1F6F6B;transform-origin:0 0;opacity:.85}',
+    '.cmap-lead:after{content:"";position:absolute;right:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:#1F6F6B;box-shadow:0 0 0 2px #fff}',
+    '.cmap--night .cmap-lead{border-top-color:#fff}',
+    '.cmap--night .cmap-lead:after{background:#fff;box-shadow:0 0 0 2px #1F6F6B}',
     '.cmap-top{position:absolute;left:16px;top:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;pointer-events:none}',
     '.cmap-top>*{pointer-events:auto}',
     '.cmap-title{font:700 20px/1.15 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;color:#1F6F6B;letter-spacing:-.01em}',
@@ -256,8 +259,9 @@
       clinicGroup.add(g);
       // A small sand islet under every clinic, so coastal and island clinics never float over the sea
       var islet = new THREE.Mesh(isletGeo, isletMat); islet.position.set(g.position.x, 0, g.position.z); islet.castShadow = true; islet.receiveShadow = true; scene.add(islet);
+      var lead = el('div', 'cmap-label cmap-lead is-off'); labelLayer.appendChild(lead);
       var label = el('div', 'cmap-label cmap-clabel is-off'); labelLayer.appendChild(label);
-      var rec = { d: c, g: g, col: col, mat: mat, cap: cap, capMat: capMat, halo: halo, haloMat: haloMat, pulse: pulse, pulseMat: pulseMat, hit: hit, meRing: meRing, label: label,
+      var rec = { d: c, g: g, col: col, mat: mat, cap: cap, capMat: capMat, halo: halo, haloMat: haloMat, pulse: pulse, pulseMat: pulseMat, hit: hit, meRing: meRing, label: label, lead: lead,
         h: 0.01, hT: 0.01, live: 0, liveT: 0, busy: 0, colT: new THREE.Color(STATUS.usual.colour), phase: Math.random() * 6.28, status: 'usual', labelW: 0, labelH: 0 };
       clinics.push(rec); byId[c.id] = rec;
     });
@@ -323,7 +327,7 @@
       if (a.tube.geometry) a.tube.geometry.dispose();
       a.tube.geometry = new THREE.TubeGeometry(a.curve, 96, 0.17 * s, 10, false);
       a.count = a.tube.geometry.index.count; a.s = s;
-      a.head.scale.setScalar(0.42 * s); a.glow.scale.setScalar(3.6 * s);
+      a.head.scale.setScalar(0.42 * s); a.glow.scale.setScalar((theme === 'night' ? 3.6 : 2.2) * s);
     }
     function refreshArcs() { if (focusRegionId) buildNeighbourArcs(); helpArcs.forEach(buildHelpGeometry); }
 
@@ -477,10 +481,11 @@
       root.className = 'cmap cmap--' + theme;
       var night = theme === 'night';
       themeBtn.textContent = night ? 'Day view' : 'Night view';
-      hemi.intensity = night ? 0.5 : 0.78; sun.intensity = night ? 0.62 : 0.8; sun.color.set(night ? '#FFE2BD' : '#FFF0DC');
+      hemi.intensity = night ? 0.5 : 0.56; sun.intensity = night ? 0.62 : 0.58; sun.color.set(night ? '#FFE2BD' : '#FFF0DC');
       hemi.groundColor.set(night ? '#1F6F6B' : '#E8D4B8');
-      landTop.color.set(night ? '#F2E2C8' : SAND); landSide.color.set(night ? '#D9724A' : TERRACOTTA);
-      ground.material.opacity = night ? 0.34 : 0.16;
+      landTop.color.set(night ? '#F2E2C8' : '#E7D8C0'); landSide.color.set(night ? '#D9724A' : TERRACOTTA);
+      ground.material.opacity = night ? 0.34 : 0.24;
+      helpArcs.forEach(function (a) { a.glow.material.blending = night ? THREE.AdditiveBlending : THREE.NormalBlending; a.glow.material.opacity = night ? 0.95 : 0.55; });
       rippleMat.forEach(function (m, i) { m.color.set(night ? '#9FE0D9' : TEAL); m.opacity = (night ? 0.42 : 0.26) - i * (night ? 0.11 : 0.07); });
       coastMat.opacity = night ? 0.9 : 0.7;
       refreshArcs();
@@ -512,10 +517,34 @@
         placed.push({ x: lx, y: ly, w: rec.labelW, h: rec.labelH });
         e.style.transform = 'translate(' + Math.round(lx) + 'px,' + Math.round(ly) + 'px)';
       }
-      var list = clinics.slice().sort(function (a, b) { return b.g.position.z - a.g.position.z; });
-      list.forEach(function (k) {
+      // Clinic labels sit to the side of their column with a leader line, so they never cover the columns or arcs
+      var shown = [];
+      clinics.forEach(function (k) {
         var on = intro > 0.9 && (focusRegionId ? k.d.region === focusRegionId : k.d.id === myClinicId);
-        put(k, k.g.position.x, TOP + (k.h + 0.45) * s, k.g.position.z, on, 12);
+        k.label.classList.toggle('is-off', !on); k.lead.classList.toggle('is-off', !on);
+        if (!on) return;
+        if (!k.labelW) { k.labelW = k.label.offsetWidth; k.labelH = k.label.offsetHeight; }
+        var p = project(k.g.position.x, TOP + (k.h + 0.2) * s, k.g.position.z);
+        if (!p.ok) { k.label.classList.add('is-off'); k.lead.classList.add('is-off'); return; }
+        shown.push({ k: k, p: p });
+      });
+      shown.sort(function (a, b) { return a.p.x - b.p.x; });
+      var half = Math.ceil(shown.length / 2), reach = clamp(w * 0.085, 54, 130);
+      [shown.slice(0, half), shown.slice(half)].forEach(function (side, si) {
+        var left = si === 0, minX = Infinity, maxX = -Infinity, lastBottom = -Infinity;
+        side.forEach(function (o) { minX = Math.min(minX, o.p.x); maxX = Math.max(maxX, o.p.x); });
+        side.sort(function (a, b) { return a.p.y - b.p.y; });
+        side.forEach(function (o) {
+          var k = o.k, lx = left ? minX - reach - k.labelW : maxX + reach;
+          lx = clamp(lx, 10, w - k.labelW - 10);
+          var ly = Math.max(o.p.y - k.labelH / 2 - 14, lastBottom + 8); ly = clamp(ly, 64, h - k.labelH - (showControls ? 100 : 10));
+          if (legend.parentNode && lx + k.labelW > w - legend.offsetWidth - 28 && ly < legend.offsetHeight + 24) ly = Math.max(ly, legend.offsetHeight + 30);
+          lastBottom = ly + k.labelH;
+          k.label.style.transform = 'translate(' + Math.round(lx) + 'px,' + Math.round(ly) + 'px)';
+          var ax = left ? lx + k.labelW : lx, ay = ly + k.labelH / 2, dx = o.p.x - ax, dy = o.p.y - ay;
+          k.lead.style.width = Math.round(Math.hypot(dx, dy)) + 'px';
+          k.lead.style.transform = 'translate(' + ax.toFixed(1) + 'px,' + ay.toFixed(1) + 'px) rotate(' + Math.atan2(dy, dx).toFixed(4) + 'rad)';
+        });
       });
       regions.forEach(function (r) { put(r, r.x, TOP + 0.1, r.z + r.rad + 1.1, intro > 0.9 && !focusRegionId, -6); });
     }
@@ -582,7 +611,7 @@
     function arrive(a) {
       var x = a.to.g.position.x, z = a.to.g.position.z;
       if (!still) { addRing(x, z, TERRACOTTA, 2.4, 1.3, 0); addRing(x, z, TERRACOTTA, 2.4, 1.3, 0.3); addRing(x, z, '#FFFFFF', 2.4, 1.3, 0.6); }
-      showBanner('<span style="opacity:.85">Help arranged</span> · ' + esc(a.from.d.clinic) + ' → ' + esc(a.to.d.clinic), 5200, 'is-help');
+      showBanner('<span style="opacity:.85">' + esc(a.arrivedLabel) + '</span> · ' + esc(a.from.d.clinic) + ' → ' + esc(a.to.d.clinic), 5200, 'is-help');
     }
 
     /* ---------- API ---------- */
@@ -632,8 +661,8 @@
         var tubeMat = new THREE.MeshBasicMaterial({ color: TERRACOTTA, transparent: true, opacity: 0.95 });
         var tube = new THREE.Mesh(new THREE.BufferGeometry(), tubeMat);
         var head = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }));
-        var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: '#FFB08A', transparent: true, opacity: 0.95, depthWrite: false, blending: theme === 'night' ? THREE.AdditiveBlending : THREE.NormalBlending }));
-        var a = { from: from, to: to, tube: tube, tubeMat: tubeMat, head: head, glow: glow, t: 0, done: false, seed: Math.random() };
+        var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: '#FFB08A', transparent: true, opacity: theme === 'night' ? 0.95 : 0.55, depthWrite: false, blending: theme === 'night' ? THREE.AdditiveBlending : THREE.NormalBlending }));
+        var a = { from: from, to: to, tube: tube, tubeMat: tubeMat, head: head, glow: glow, t: 0, done: false, seed: Math.random(), arrivedLabel: o.arrivedLabel || 'Help arranged' };
         buildHelpGeometry(a); tube.geometry.setDrawRange(0, 0);
         arcGroup.add(tube); arcGroup.add(head); arcGroup.add(glow); helpArcs.push(a);
         showBanner((o.label ? esc(o.label) : 'Help on the way') + ' · ' + esc(from.d.clinic) + ' → ' + esc(to.d.clinic), 2400, 'is-help');
