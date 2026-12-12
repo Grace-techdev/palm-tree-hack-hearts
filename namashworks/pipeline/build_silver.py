@@ -59,6 +59,13 @@ ini = pd.read_csv(DATA / "initiatives.csv", parse_dates=["start_date", "end_date
 adh = pd.read_csv(DATA / "adherence_summary.csv")
 mc = pd.read_csv(DATA / "monthly_counts.csv")
 
+# Leave out the later visit of each same-day duplicate pair (8 visits; docs/data-quality.md, issue 2).
+_clean = DATA / "clean" / "gas_visits.csv"
+if _clean.exists():
+    _cv = pd.read_csv(_clean, usecols=["visit_id", "exclude_from_counts"])
+    _drop = set(_cv.loc[_cv["exclude_from_counts"].eq("Yes"), "visit_id"])
+    v, t, tr = (x[~x["visit_id"].isin(_drop)] for x in (v, t, tr))
+
 END = v["visit_date"].max()                       # 2025-12-15
 LAST_FULL = (END.to_period("M") - 1)              # last complete month
 prog = com[com["community_id"].isin(v["community_id"].unique())].copy()

@@ -24,13 +24,26 @@ VALID = {"Strep A detected", "Strep A not detected"}
 MIN_N_FOR_RATE = 5  # rates on fewer tests than this are not shown
 
 
+def excluded_visits() -> set[str]:
+    """Later visit of each same-day duplicate pair (8 visits), from the team's
+    data-quality review (docs/data-quality.md, issue 2; data/clean/gas_visits.csv)."""
+    f = DATA / "clean" / "gas_visits.csv"
+    if not f.exists():
+        return set()
+    c = pd.read_csv(f, usecols=["visit_id", "exclude_from_counts"])
+    return set(c.loc[c["exclude_from_counts"].eq("Yes"), "visit_id"])
+
+
 def load():
     com = pd.read_csv(DATA / "communities.csv")
     reg = pd.read_csv(DATA / "regions.csv")
     v = pd.read_csv(DATA / "gas_visits.csv", parse_dates=["visit_date"])
     t = pd.read_csv(DATA / "gas_tests.csv")
     tr = pd.read_csv(DATA / "gas_treatment.csv")
-    return com, reg, v, t, tr
+    oc = pd.read_csv(DATA / "gas_outcomes.csv")
+    drop = excluded_visits()
+    v, t, tr, oc = (x[~x["visit_id"].isin(drop)] for x in (v, t, tr, oc))
+    return com, reg, v, t, tr, oc, len(drop)
 
 
 def final_result(t: pd.DataFrame) -> pd.Series:
@@ -42,12 +55,15 @@ def final_result(t: pd.DataFrame) -> pd.Series:
     return res.where(res.isin(VALID), "No valid result")
 
 
-def build_rows(v, t, tr) -> pd.DataFrame:
+CONTRADICTS = {"Moved to another community", "Not located at follow up"}
+
+
+def build_rows(v, t, tr, oc) -> pd.DataFrame:
     t = t.copy()
     t["final"] = final_result(t)
     df = v.merge(t, on="visit_id", how="left").merge(
         tr[["visit_id", "treatment_administered", "days_to_treatment"]], on="visit_id", how="left"
-    )
+    ).merge(oc[["visit_id", "follow_up_completed", "comments"]], on="visit_id", how="left")
     df["month"] = df["visit_date"].dt.strftime("%Y-%m")
     df["tested"] = df["test_id"].notna()
     df["poct"] = df["test_type"].eq("PoCT")
@@ -65,6 +81,20 @@ def build_rows(v, t, tr) -> pd.DataFrame:
     df["pos_lab_treated"] = df["pos_treated"] & df["lab"]
     df["pos_lab_days"] = df["pos_days"].where(df["lab"], 0)
     df["no_result"] = df["tested"] & ~df["valid"]
+    # Time to result and time to treatment are separate steps (docs/data-quality.md, issue 17).
+    tat = df["result_turnaround_hours"]
+    df["poct_tat_n"] = df["poct"] & tat.notna()
+    df["poct_tat_min"] = (tat * 60).where(df["poct_tat_n"], 0).fillna(0)
+    df["lab_tat_n"] = df["lab"] & tat.notna()
+    df["lab_tat_h"] = tat.where(df["lab_tat_n"], 0).fillna(0)
+    df["pos_poct_same_day"] = df["pos_poct_treated"] & df["days_to_treatment"].eq(0)
+    # Lab positives treated before the culture result could have been back: treated on
+    # symptoms (empirical treatment), so lab "days to treatment" is not a wait for a result.
+    df["pos_lab_before_result"] = df["pos_lab_treated"] & (df["days_to_treatment"] * 24 < tat)
+    # Follow-up marked done, and marked done although the comment says moved or not located (issue 16).
+    df["fu_done"] = df["follow_up_completed"].eq("Yes")
+    df["fu_done_contra"] = df["fu_done"] & df["comments"].isin(CONTRADICTS)
+    df["fu_rows"] = df["follow_up_completed"].notna()
     return df
 
 
@@ -86,6 +116,15 @@ FIELDS = {
     "pos_lab_treated": ("pos_lab_treated", "sum"),
     "pos_lab_days": ("pos_lab_days", "sum"),
     "no_result": ("no_result", "sum"),
+    "poct_tat_n": ("poct_tat_n", "sum"),
+    "poct_tat_min": ("poct_tat_min", "sum"),
+    "lab_tat_n": ("lab_tat_n", "sum"),
+    "lab_tat_h": ("lab_tat_h", "sum"),
+    "pos_poct_same_day": ("pos_poct_same_day", "sum"),
+    "pos_lab_before_result": ("pos_lab_before_result", "sum"),
+    "fu_rows": ("fu_rows", "sum"),
+    "fu_done": ("fu_done", "sum"),
+    "fu_done_contra": ("fu_done_contra", "sum"),
 }
 
 
@@ -95,8 +134,8 @@ def monthly(df: pd.DataFrame, months: list[str]) -> dict:
 
 
 def main() -> int:
-    com, reg, v, t, tr = load()
-    df = build_rows(v, t, tr)
+    com, reg, v, t, tr, oc, n_excluded = load()
+    df = build_rows(v, t, tr, oc)
 
     first, last = df["visit_date"].min(), df["visit_date"].max()
     months = pd.period_range(first, last, freq="M").strftime("%Y-%m").tolist()
@@ -134,6 +173,7 @@ def main() -> int:
         "data_through": last.strftime("%Y-%m-%d"),
         "last_month_partial": partial_last,
         "min_n_for_rate": MIN_N_FOR_RATE,
+        "excluded_duplicate_visits": n_excluded,
         "areas": areas,
     }
 
@@ -151,7 +191,8 @@ def main() -> int:
     print(f"Wrote {OUT.relative_to(ROOT)}: {len(areas)} areas x {len(months)} months "
           f"({months[0]} to {months[-1]}, last month partial={partial_last})")
     print(f"  visits={sum(a['visits'])} tests={sum(a['tests'])} valid={sum(a['valid'])} "
-          f"positive={sum(a['pos'])} no_valid_result={sum(a['no_result'])}")
+          f"positive={sum(a['pos'])} no_valid_result={sum(a['no_result'])} "
+          f"excluded_duplicate_visits={n_excluded}")
     return 0
 
 
