@@ -76,6 +76,12 @@ def load() -> pd.DataFrame:
     treat = pd.read_csv(CLEAN / "gas_treatment.csv")
     comms = pd.read_csv(RAW / "communities.csv")
 
+    # Same-day duplicate visits: kept aside only to count them in the checks.
+    excluded = tests[tests["exclude_from_counts"] == "Yes"].merge(
+        visits[["visit_id", "community_id", "visit_date"]], on="visit_id"
+    ).merge(comms[["community_id", "region_id"]], on="community_id")
+    excluded["month"] = excluded["visit_date"].str[:7]
+
     visits = visits[visits["exclude_from_counts"] == "No"]
     tests = tests[tests["exclude_from_counts"] == "No"]
     treat = treat[treat["exclude_from_counts"] == "No"]
@@ -94,7 +100,41 @@ def load() -> pd.DataFrame:
     t["valid"] = t["has_valid_poct_result"].fillna("Yes") != "No"
     t["pos"] = t["valid"] & (t["final_result"] == POS)
     t["treated"] = t["treatment_date"].notna()
-    return t, visits.merge(comms[["community_id", "region_id"]], on="community_id")
+
+    # Analyser runs: resent HL7 copies and UTC-vs-local date shifts per test.
+    runs = pd.read_csv(CLEAN / "gas_poct_runs.csv", usecols=["test_id", "message_control_id", "analysis_datetime_utc", "analysis_date_local"])
+    raw = (RAW / "gas_poct_hl7_messages.txt").read_text()
+    blocks = [b[b.index("MSH"):] for b in raw.split("\n\n") if "MSH" in b]
+    ids = pd.Series([b.split("\n", 1)[0].split("|")[9] for b in blocks])
+    extra_copies = ids.value_counts() - 1
+    extra_copies = extra_copies[extra_copies > 0]
+    assert len(blocks) == 6239 and int(extra_copies.sum()) == 39, (len(blocks), extra_copies.sum())
+    runs["resent"] = runs["message_control_id"].map(extra_copies).fillna(0).astype(int)
+    runs["utc_shift"] = runs["analysis_datetime_utc"].str[:10] != runs["analysis_date_local"]
+    per_test = runs.groupby("test_id").agg(n_resent=("resent", "sum"), n_utc_shift=("utc_shift", "sum"))
+    t = t.merge(per_test, left_on="test_id", right_index=True, how="left")
+    t[["n_resent", "n_utc_shift"]] = t[["n_resent", "n_utc_shift"]].fillna(0).astype(int)
+    t["cultured"] = t["is_poct"] & (t["has_valid_poct_result"] == "Yes") & t["lab_culture_result"].notna()
+    t["agree"] = t["cultured"] & ((t["final_result"] == POS) == (t["lab_culture_result"] == POS))
+    return t, visits.merge(comms[["community_id", "region_id"]], on="community_id"), excluded
+
+
+def checks(g: pd.DataFrame, vv: pd.DataFrame, ex: pd.DataFrame) -> dict:
+    """What each headline number went through, for one scope and period.
+    Counts under 5 are suppressed like every other count."""
+    cultured = int(g["cultured"].sum())
+    agree = int(g["agree"].sum())
+    return {
+        "dup_tests_removed": sup(len(ex)),
+        "resent_merged": sup(int(g["n_resent"].sum())),
+        "repeat_used": sup(int((g["first_run_failed"] == "Yes").sum())),
+        "no_valid_excluded": sup(int((~g["valid"]).sum())),
+        "cultured": sup(cultured),
+        "agree_pct": share(agree, cultured),
+        "utc_shift_runs": sup(int(g["n_utc_shift"].sum())),
+        "outage_visits": sup(int(vv["flags"].fillna("").str.contains("poct_unavailable_after_start").sum())),
+        "treated_later": sup(int((g["pos"] & g["treated"] & g["is_poct"] & (g["days_to_treatment"] >= 1)).sum())),
+    }
 
 
 def cell(g: pd.DataFrame, visits_n: int) -> dict:
@@ -163,7 +203,15 @@ WINDOWS = {
 
 
 def build():
-    t, visits = load()
+    t, visits, excluded = load()
+    # Same figures as docs/data-quality.md (and Double Check). The one known
+    # difference: 1 analyser test sits on a same-day duplicate visit, so it is
+    # left out here (rule 1): 5,921 analyser tests, where Double Check counts
+    # every analyser test (5,922).
+    assert len(t) == 11502 and int(t["is_poct"].sum()) == 5921 and len(excluded) == 7
+    assert int(t["cultured"].sum()) == 1803 and int(t["agree"].sum()) == 751 + 995
+    assert int((t["first_run_failed"] == "Yes").sum()) == 278 and int((~t["valid"]).sum()) == 30
+    assert int(t["n_resent"].sum()) == 39 and int(t["n_utc_shift"].sum()) == 716
     comms = pd.read_csv(RAW / "communities.csv")
     regions = pd.read_csv(RAW / "regions.csv")
     visits["month"] = visits["visit_date"].str[:7]
@@ -176,6 +224,12 @@ def build():
     def add_scope(key: str, tmask, vmask, label: str, kind: str, extra: dict):
         g = t[tmask]
         vv = visits[vmask]
+        if kind == "all":
+            ex = excluded
+        elif kind == "region":
+            ex = excluded[excluded["region_id"] == key]
+        else:
+            ex = excluded[excluded["community_id"] == key]
         vm = vv.groupby("month").size()
         vq = vv.groupby(vv["month"].map(quarter_of)).size()
         gm = {k: x for k, x in g.groupby("month")}
@@ -187,7 +241,8 @@ def build():
         for wk, (a, b) in WINDOWS.items():
             wmask = (g["month"] >= a) & (g["month"] <= b)
             vmask_w = (vv["month"] >= a) & (vv["month"] <= b)
-            windows[wk] = cell(g[wmask], int(vmask_w.sum())) | {"from": a, "to": b}
+            exw = ex[(ex["month"] >= a) & (ex["month"] <= b)]
+            windows[wk] = cell(g[wmask], int(vmask_w.sum())) | {"from": a, "to": b, "checks": checks(g[wmask], vv[vmask_w], exw)}
         own = {}
         # Before and after the analyser, each community against its own
         # months: rows before that community's start date vs from it on.

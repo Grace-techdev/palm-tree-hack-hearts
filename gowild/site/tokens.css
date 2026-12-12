@@ -1,0 +1,40 @@
+/* Hours, Not Days design tokens: colour and type. Shared with Double Check,
+   which copies these values so the two apps look like one product.
+   System fonts only, so both work offline. */
+:root {
+  /* surfaces (night-shift instrument panel) */
+  --ink: #0a1120;
+  --ink-2: #0f1a2e;
+  --ink-3: #16233b;
+  --line: rgba(244, 239, 230, 0.12);
+  --line-2: rgba(244, 239, 230, 0.22);
+  --paper: #f4efe6;
+  --paper-2: #e9e1d3;
+  --muted: #9ba7b9;
+  /* meaning: analyser = point-of-care, lab = lab culture */
+  --analyser: #3ce3b8;
+  --analyser-dim: rgba(60, 227, 184, 0.16);
+  --lab: #ffb547;
+  --lab-dim: rgba(255, 181, 71, 0.16);
+  /* time to treatment: same day, 1-2 days, 3+ days, merged 1+ */
+  --d0: #f4efe6;
+  --d12: #ff8a73;
+  --d3: #7a2c25;
+  --dlater: #c25a8a;
+  --mixed: #6f7d94;
+  /* approval */
+  --stamp: #c2372b;
+  --approved: #13795b;
+  /* paper read-out */
+  --memo-ink: #1c1a17;
+  --memo-muted: #6b6358;
+  --memo-rule: #b9b0a1;
+  /* checked badge: both halves --checked once a person has confirmed */
+  --checked: #3ce3b8;
+  --unchecked: #56637a;
+  /* type */
+  --display: "Avenir Next Condensed", "Avenir Next", "Futura", "Helvetica Neue", Arial, sans-serif;
+  --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: "SF Mono", "Menlo", "Consolas", monospace;
+  --serif: "New York", "Iowan Old Style", "Charter", Georgia, serif;
+}
