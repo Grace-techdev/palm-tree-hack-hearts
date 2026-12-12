@@ -1,6 +1,6 @@
 # Clinic Network
 
-Clinics in the same region see each other's Strep A activity at trend level (never patient detail), so a busy clinic can ask a neighbour for help and a quieter one can offer it. App 1 of the Palm Tree platform (App 2, for families, lives in `community/`).
+Clinics in the same region see each other's Strep A activity at trend level (never patient detail), so a busy clinic can ask a neighbour for help and a quieter one can offer it. App 1 of Palm Tree's Strep A Connect platform (App 2, for families, lives in `community/`); both apps share one set of colour and type tokens.
 
 ## Run
 

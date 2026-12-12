@@ -7,11 +7,28 @@
   const STORE = "clinic-network-v1";
   const byId = Object.fromEntries(D.clinics.map((c) => [c.id, c]));
   const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const ICONS = {
+    up: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+    down: '<path d="M3 7l6 6 4-4 8 8"/><path d="M15 17h6v-6"/>',
+    steady: '<path d="M5 9h14M5 15h14"/>',
+    few: '<circle cx="12" cy="12" r="8" stroke-dasharray="2 3.6"/>',
+    off: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+    help: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/>',
+    offer: '<path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>',
+    chart: '<path d="M4 5v14h16"/><path d="M7.5 14.5l3.5-4.5 3 3 5-6.5"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    network: '<circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/><circle cx="12" cy="6" r="2.5"/><path d="M10.8 8.2l-3.5 6.5M13.2 8.2l3.5 6.5M8.5 17h7"/>',
+    lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+    left: '<path d="M15 5l-7 7 7 7"/>',
+    right: '<path d="M9 5l7 7-7 7"/>',
+    pin: '<path d="M12 21s7-6.2 7-11.5a7 7 0 10-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  };
+  const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
   const STATUS = {
-    busier: { label: "Busier than usual", icon: "▲" },
-    usual: { label: "As usual", icon: "●" },
-    quieter: { label: "Quieter than usual", icon: "▼" },
-    small: { label: "Too few visits to say", icon: "○" },
+    busier: { label: "Busier than usual", icon: "up" },
+    usual: { label: "As usual", icon: "steady" },
+    quieter: { label: "Quieter than usual", icon: "down" },
+    small: { label: "Too few visits to say", icon: "few" },
   };
   const DEFAULT_SHARE = { level: true, counts: true, treatment: true };
 
@@ -55,11 +72,10 @@
       pts.push([x, y]);
     }
     const base = H - 4 - (1 / top) * (H - 8);
-    const status = at(c, "status");
-    const colour = status === "busier" ? "var(--busier)" : status === "quieter" ? "var(--quieter)" : "var(--paper-2)";
+    const colour = "var(--teal)";
     const last = pts[pts.length - 1];
     return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Visits against this clinic's own usual, last 12 months">
-      <line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="var(--line-2)" stroke-dasharray="3 4"/>
+      <line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="var(--border-2)" stroke-dasharray="3 4"/>
       ${pts.length > 1 ? `<polyline fill="none" stroke="${colour}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="${pts.map((p) => p.join(",")).join(" ")}"/>` : ""}
       ${last ? `<circle cx="${last[0]}" cy="${last[1]}" r="3.6" fill="${colour}"/>` : ""}
     </svg>`;
@@ -82,37 +98,41 @@
     for (let v = 0; v < max; v += step) ticks.push(v);
     const years = idx.filter((i) => D.months[i].endsWith("-01") || i === idx[0]);
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Visits over time against this clinic's own usual">
-      <rect x="${L}" y="${y(floor)}" width="${W - L - R}" height="${y(0) - y(floor)}" fill="rgba(244,239,230,0.05)"/>
+      <rect x="${L}" y="${y(floor)}" width="${W - L - R}" height="${y(0) - y(floor)}" fill="var(--band)"/>
       <text x="${W - R - 4}" y="${y(floor) + 14}" text-anchor="end">${showCounts ? "counts under " + floor + " are hidden" : "this clinic shares the shape of its trend, not the counts"}</text>
-      ${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/>${showCounts ? `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>` : ""}`).join("")}
-      ${years.map((i) => `<text x="${x(i)}" y="${H - 10}">${D.months[i].endsWith("-01") ? D.months[i].slice(0, 4) : ""}</text><line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H - B}" stroke="var(--line)"/>`).join("")}
-      <line x1="${x(state.month)}" x2="${x(state.month)}" y1="${T}" y2="${H - B}" stroke="var(--paper)" stroke-dasharray="2 4"/>
-      <polyline fill="none" stroke="var(--mixed)" stroke-width="2" stroke-dasharray="6 5" points="${line(usual)}"/>
-      <polyline fill="none" stroke="var(--paper)" stroke-width="2.6" stroke-linejoin="round" points="${line(visits)}"/>
-      <circle cx="${x(state.month)}" cy="${y(val(at(c, "visits")))}" r="5" fill="var(--paper)"/>
+      ${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)"/>${showCounts ? `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>` : ""}`).join("")}
+      ${years.map((i) => `<text x="${x(i)}" y="${H - 10}">${D.months[i].endsWith("-01") ? D.months[i].slice(0, 4) : ""}</text><line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H - B}" stroke="var(--border)"/>`).join("")}
+      <line x1="${x(state.month)}" x2="${x(state.month)}" y1="${T}" y2="${H - B}" stroke="var(--text)" stroke-dasharray="2 4"/>
+      <polyline fill="none" stroke="var(--usual-line)" stroke-width="2.25" stroke-dasharray="6 5" points="${line(usual)}"/>
+      <polyline fill="none" stroke="var(--teal)" stroke-width="3" stroke-linejoin="round" points="${line(visits)}"/>
+      <circle cx="${x(state.month)}" cy="${y(val(at(c, "visits")))}" r="6" fill="var(--teal)" stroke="#fff" stroke-width="2"/>
     </svg>
     <div class="legend" style="flex-direction:row;gap:22px">
-      <span><i style="background:var(--paper)"></i>Visits (${state.win === "1" ? "each month" : "rolling 3 months"})</span>
-      <span><i style="background:var(--mixed)"></i>This clinic's usual for the same time of year</span>
+      <span><i style="background:var(--teal)"></i>Visits (${state.win === "1" ? "each month" : "rolling 3 months"})</span>
+      <span><i style="background:var(--usual-line)"></i>This clinic's usual for the same time of year</span>
     </div>`;
   }
 
   function regionMap(list) {
-    const W = 328, H = 250, P = 46;
+    const W = 328, H = 250, P = 46, PX = 68;
     const lats = list.map((c) => c.lat), lons = list.map((c) => c.lon);
     const span = (a) => Math.max(Math.max(...a) - Math.min(...a), 0.01);
-    const x = (c) => P + ((c.lon - Math.min(...lons)) / span(lons)) * (W - 2 * P);
+    const x = (c) => PX + ((c.lon - Math.min(...lons)) / span(lons)) * (W - 2 * PX);
     const y = (c) => P + ((Math.max(...lats) - c.lat) / span(lats)) * (H - 2 * P);
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Clinics in this region by map position">
+      <rect width="${W}" height="${H}" rx="14" fill="var(--sand)"/>
       ${list.map((c) => {
         const sharing = c.id === state.me || shareOf(c.id).level;
         const s = sharing ? at(c, "status") : "off";
-        const col = s === "busier" ? "var(--busier)" : s === "quieter" ? "var(--quieter)" : s === "usual" ? "var(--paper-2)" : "none";
+        const col = s === "busier" ? "var(--busier)" : s === "quieter" ? "var(--quieter)" : s === "usual" ? "var(--usual)" : "#fff";
         const asked = openRequests().some((r) => r.from === c.id && r.status === "open");
+        // put the label above the marker when a neighbour sits just below it
+        const above = list.some((o) => o !== c && Math.abs(x(o) - x(c)) < 120 && y(o) - y(c) >= 0 && y(o) - y(c) < 30 && (y(o) > y(c) || o.id > c.id));
+        const labelY = y(c) + (above ? -20 : 32);
         return `<g data-act="detail" data-id="${c.id}" style="cursor:pointer">
-          ${asked ? `<circle cx="${x(c)}" cy="${y(c)}" r="17" fill="none" stroke="var(--busier)" stroke-dasharray="3 3"/>` : ""}
-          <circle cx="${x(c)}" cy="${y(c)}" r="${c.id === state.me ? 11 : 9}" fill="${col}" stroke="${c.id === state.me ? "var(--paper)" : "var(--line-2)"}" stroke-width="${c.id === state.me ? 3 : 1.5}"/>
-          <text x="${x(c)}" y="${y(c) + 28}" text-anchor="middle" style="fill:var(--paper-2)">${esc(c.community)}</text>
+          ${asked ? `<circle cx="${x(c)}" cy="${y(c)}" r="20" fill="none" stroke="var(--accent)" stroke-width="1.75" stroke-dasharray="3 4"/>` : ""}
+          <circle cx="${x(c)}" cy="${y(c)}" r="${c.id === state.me ? 13 : 11}" fill="${col}" stroke="${c.id === state.me ? "var(--text)" : "#fff"}" stroke-width="${c.id === state.me ? 3 : 2.5}"/>
+          <text x="${x(c)}" y="${labelY}" text-anchor="middle" class="map-label">${esc(c.community)}</text>
         </g>`;
       }).join("")}
     </svg>`;
@@ -126,16 +146,16 @@
     </section>
     <h2 style="font-size:22px">Which clinic are you at?</h2>
     <div class="regions">
-      ${D.regions.map((r) => `<div class="region"><h3>${esc(r.name)}</h3>
+      ${D.regions.map((r) => `<div class="region"><h3>${icon("pin")}${esc(r.name)}</h3>
         ${D.clinics.filter((c) => c.region === r.id).map((c) => `<button data-act="pick" data-id="${c.id}">${esc(c.clinic)}</button>`).join("")}
       </div>`).join("")}
     </div>`;
   }
 
   function chip(c) {
-    if (c.id !== state.me && !shareOf(c.id).level) return `<span class="chip off">Not sharing with the region</span>`;
+    if (c.id !== state.me && !shareOf(c.id).level) return `<span class="chip off">${icon("off")}Not sharing with the region</span>`;
     const s = at(c, "status");
-    return `<span class="chip ${s}"><span aria-hidden="true">${STATUS[s].icon}</span>${STATUS[s].label}</span>`;
+    return `<span class="chip ${s}">${icon(STATUS[s].icon)}${STATUS[s].label}</span>`;
   }
 
   function stats(c) {
@@ -158,10 +178,10 @@
       <div class="tile-top"><h3>${esc(c.clinic)}</h3>${mine ? `<span class="you">Your clinic</span>` : ""}</div>
       <div class="row">${chip(c)}${sharing ? sparkline(c) : ""}</div>
       ${sharing ? stats(c) : `<p class="hint">This clinic has chosen not to share its trend with the region.</p>`}
-      ${asked ? `<div class="flag">Asked for help: ${esc(asked.text)}</div>` : ""}
+      ${asked ? `<div class="flag">${icon("help")}<span>Asked for help: ${esc(asked.text)}</span></div>` : ""}
       <div class="tile-actions">
-        ${sharing ? `<button class="btn small" data-act="detail" data-id="${c.id}">View trend</button>` : ""}
-        ${mine ? `<button class="btn small primary" data-act="tab" data-tab="help">Ask for help</button>` : asked ? `<button class="btn small primary" data-act="tab" data-tab="help">Offer help</button>` : ""}
+        ${sharing ? `<button class="btn small" data-act="detail" data-id="${c.id}">${icon("chart")}View trend</button>` : ""}
+        ${mine ? `<button class="btn small primary" data-act="tab" data-tab="help">${icon("help")}Ask for help</button>` : asked ? `<button class="btn small primary" data-act="tab" data-tab="help">${icon("offer")}Offer help</button>` : ""}
       </div>
     </article>`;
   }
@@ -176,7 +196,7 @@
         ${regionMap(list)}
         <div class="legend">
           <span><i style="background:var(--busier)"></i>Busier than usual: at least 25% more visits</span>
-          <span><i style="background:var(--paper-2)"></i>As usual</span>
+          <span><i style="background:var(--usual)"></i>As usual</span>
           <span><i style="background:var(--quieter)"></i>Quieter than usual: at least 25% fewer visits</span>
         </div>
         <ul class="rules">
@@ -218,7 +238,7 @@
           <li>December 2025 is a half month, so the trend stops at November 2025.</li>
         </ul>
         <div class="tile-actions" style="margin-top:14px">
-          ${mine ? `<button class="btn primary" data-act="tab" data-tab="help">Ask for help</button>` : `<button class="btn primary" data-act="tab" data-tab="help">Go to the help board</button>`}
+          ${mine ? `<button class="btn primary" data-act="tab" data-tab="help">${icon("help")}Ask for help</button>` : `<button class="btn primary" data-act="tab" data-tab="help">Go to the help board</button>`}
         </div>
       </div>
     </div>`}`;
@@ -229,11 +249,11 @@
     const offered = r.offers.some((o) => o.from === state.me);
     return `<article class="req ${r.status === "matched" ? "matched" : ""}">
       <h3>${esc(byId[r.from].clinic)} ${mine ? `<span class="you" style="vertical-align:middle">Your clinic</span>` : ""}</h3>
-      <div class="meta">Asked in ${esc(r.month)} · ${r.status === "matched" ? `<span class="ok">Help arranged</span>` : "Open"}</div>
+      <div class="meta">Asked in ${esc(r.month)} · ${r.status === "matched" ? `<span class="ok">${icon("check")}Help arranged</span>` : "Open"}</div>
       <div style="font-size:19px">${esc(r.text)}</div>
       ${r.offers.map((o, k) => `<div class="offer"><span class="who">${esc(byId[o.from].clinic)}</span><span>${esc(o.note)}</span><span class="spacer"></span>
-        ${o.accepted ? `<span class="ok">✓ Accepted</span>` : mine && r.status === "open" ? `<button class="btn small primary" data-act="accept" data-req="${r.id}" data-offer="${k}">Accept</button>` : `<span class="hint">Offered</span>`}</div>`).join("")}
-      ${!mine && r.status === "open" && !offered ? `<form class="inline" data-form="offer" data-req="${r.id}"><input type="text" name="note" value="We can send 1 nurse for 3 days" aria-label="What you can offer"><button class="btn primary">Offer help</button></form>` : ""}
+        ${o.accepted ? `<span class="ok">${icon("check")}Accepted</span>` : mine && r.status === "open" ? `<button class="btn small primary" data-act="accept" data-req="${r.id}" data-offer="${k}">Accept</button>` : `<span class="hint">Offered</span>`}</div>`).join("")}
+      ${!mine && r.status === "open" && !offered ? `<form class="inline" data-form="offer" data-req="${r.id}"><input type="text" name="note" value="We can send 1 nurse for 3 days" aria-label="What you can offer"><button class="btn primary">${icon("offer")}Offer help</button></form>` : ""}
       ${mine && r.status === "open" && !r.offers.length ? `<p class="hint" style="margin:10px 0 0">Shared with the ${neighbours().length - 1} other clinics in your region. Offers will show here.</p>` : ""}
       ${mine ? `<div style="margin-top:10px"><button class="btn small ghost" data-act="withdraw" data-req="${r.id}">Withdraw request</button></div>` : ""}
     </article>`;
@@ -254,7 +274,7 @@
           <label>How many? <input type="number" name="count" min="1" max="20" value="2"></label>
           <label>What for? <input type="text" name="what" value="skin-sore clinics"></label>
           <label>When? <input type="text" name="when" value="next week"></label>
-          <button class="btn primary">Post to the region</button>
+          <button class="btn primary">${icon("help")}Post to the region</button>
         </form>
       </aside>
     </div>`;
@@ -269,8 +289,8 @@
       ${item("level", "Activity level and trend line", "Busier, as usual or quieter than your own usual, plus the line. Turn this off and neighbours see only that you are not sharing.")}
       ${item("counts", "Monthly counts", "Visits, tests and positives for the month. Counts under " + D.suppress_below + " always show as \"&lt;" + D.suppress_below + "\".")}
       ${item("treatment", "Share treated the same day", "The percentage of people treated on the day of their visit.")}
-      <div class="toggle locked"><input type="checkbox" disabled><span><b>Patient records <span class="never">Never shared</span></b><span>No names, ages, visit dates or test results for a person leave your clinic.</span></span></div>
-      <div class="toggle locked"><input type="checkbox" disabled><span><b>Diagnoses <span class="never">Never shared</span></b><span>This app is for planning staff and supplies, not for diagnosis or triage.</span></span></div>
+      <div class="toggle locked"><span class="lock">${icon("lock")}</span><span><b>Patient records <span class="never">Never shared</span></b><span>No names, ages, visit dates or test results for a person leave your clinic.</span></span></div>
+      <div class="toggle locked"><span class="lock">${icon("lock")}</span><span><b>Diagnoses <span class="never">Never shared</span></b><span>This app is for planning staff and supplies, not for diagnosis or triage.</span></span></div>
     </div>
     <p class="hint share" style="margin-top:14px">These figures belong to the communities they describe. Decisions about sharing them should be made with those communities.</p>`;
   }
@@ -278,7 +298,7 @@
   function render() {
     const app = document.getElementById("app");
     const top = `<header class="top">
-      <div class="brand"><b>Clinic Network</b><span>Palm Tree · Strep A</span></div>
+      <div class="brand"><span class="logo">${icon("network")}</span><b>Strep A Connect</b><span class="app-name">Clinic Network</span></div>
       <span class="synthetic">Synthetic data</span>
       <div class="spacer"></div>
       ${state.me ? `<label class="as">Viewing as <select data-act="switch">${D.regions.map((r) => `<optgroup label="${esc(r.name)}">${D.clinics.filter((c) => c.region === r.id).map((c) => `<option value="${c.id}" ${c.id === state.me ? "selected" : ""}>${esc(c.clinic)}</option>`).join("")}</optgroup>`).join("")}</select></label>` : ""}
@@ -297,9 +317,9 @@
           <button class="${state.win === "3" ? "on" : ""}" data-act="win" data-win="3">3 months</button>
         </div>
         <div class="stepper">
-          <button data-act="step" data-by="-1" ${state.month <= first ? "disabled" : ""} aria-label="Earlier month">◀</button>
+          <button data-act="step" data-by="-1" ${state.month <= first ? "disabled" : ""} aria-label="Earlier month">${icon("left")}</button>
           <span class="month">${monthLabel(state.month)}</span>
-          <button data-act="step" data-by="1" ${state.month >= D.months.length - 1 ? "disabled" : ""} aria-label="Later month">▶</button>
+          <button data-act="step" data-by="1" ${state.month >= D.months.length - 1 ? "disabled" : ""} aria-label="Later month">${icon("right")}</button>
         </div>
       </nav>
       ${state.tab === "region" ? regionView() : state.tab === "detail" ? detailView() : state.tab === "help" ? helpView() : sharingView()}`;
