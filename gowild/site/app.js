@@ -543,11 +543,16 @@
       const t = p.ttt_all;
       const bx = f.x(i) + pad, bwid = f.bw - pad * 2;
       const op = isPartial(p.period) ? 0.45 : 1;
-      if (isNum(t.same_day) && isNum(t.treated) && t.treated > 0) {
+      const full = isNum(t.same_day) && isNum(t.treated) && t.treated > 0;
+      const two = !full && t.two && isNum(t.two.same_day) && isNum(t.treated) && t.treated > 0;
+      if (full || two) {
         const n = t.treated;
         let acc = 0;
-        [["same_day", "var(--d0)"], ["d1_2", "var(--d12)"], ["d3_plus", "var(--d3)"]].forEach(([k, col]) => {
-          const v = t[k] / n;
+        const segs = full
+          ? [[t.same_day, "var(--d0)"], [t.d1_2, "var(--d12)"], [t.d3_plus, "var(--d3)"]]
+          : [[t.two.same_day, "var(--d0)"], [t.two.later, "var(--dlater)"]];
+        segs.forEach(([c, col]) => {
+          const v = c / n;
           if (v <= 0) return;
           const r = el("rect", { class: "bar", x: bx, y: y(0), width: bwid, height: 0, fill: col, opacity: op }, gb);
           const top = y(acc + v), h = y(acc) - y(acc + v);
@@ -560,9 +565,12 @@
       const h = el("rect", { x: f.x(i), y: f.m.t - 6, width: f.bw, height: f.ih + 6, class: "hit" }, f.svg);
       h.addEventListener("mousemove", (e) => {
         const ok = isNum(t.same_day) && isNum(t.treated) && t.treated > 0;
-        const pc = (k) => (ok ? Math.round((100 * t[k]) / t.treated) + "%" : "hidden");
+        const ok2 = !ok && t.two && isNum(t.two.same_day) && isNum(t.treated) && t.treated > 0;
+        const pc = (v) => Math.round((100 * v) / t.treated) + "%";
         showTip("<b>" + periodLabel(p.period) + (isPartial(p.period) ? " (partial)" : "") + "</b><br>Treated positives: " + fmtCount(t.treated) +
-          (ok ? "<br>Same day: " + pc("same_day") + "<br>1–2 days later: " + pc("d1_2") + "<br>3+ days later: " + pc("d3_plus") : "<br>Split hidden (small numbers)"), e);
+          (ok ? "<br>Same day: " + pc(t.same_day) + "<br>1–2 days later: " + pc(t.d1_2) + "<br>3+ days later: " + pc(t.d3_plus)
+            : ok2 ? "<br>Same day: " + pc(t.two.same_day) + "<br>1 or more days later: " + pc(t.two.later) + "<br><i>1–2 and 3+ days merged: one was under 5</i>"
+              : "<br>Split hidden (small numbers)"), e);
       });
       h.addEventListener("mouseleave", hideTip);
     });
@@ -570,29 +578,28 @@
 
   function renderOwn(sc) {
     const box = $("ownPanel");
-    if (sc.kind !== "community") {
-      box.innerHTML = "<h3>Before and after the analyser</h3><p class='own-sub'>Each community is compared only with its own past.</p>" +
-        "<p class='own-empty'>Choose a community (on the map or in the list above) to see how its own time to result and time to treatment changed when the analyser arrived.</p>";
-      return;
-    }
-    if (!sc.poct_start || !sc.own.before) {
-      box.innerHTML = "<h3>Before and after the analyser</h3><p class='own-sub'>" + escapeHtml(sc.label) + " uses lab culture testing.</p>" +
-        "<p class='own-empty'>There is no analyser here yet, so there is no before and after to show. The charts show this community's lab testing over time.</p>";
+    const head = "<h3>Before and after the analyser</h3>";
+    if (!sc.own || !sc.own.before) {
+      box.innerHTML = head + "<p class='own-sub'>" + escapeHtml(scopeName(sc)) + (sc.kind === "community" ? " uses lab culture testing." : ": lab culture testing only.") + "</p>" +
+        "<p class='own-empty'>There is no analyser here yet, so there is no before and after to show. The charts show lab testing over time.</p>";
       return;
     }
     const b = sc.own.before, a = sc.own.after;
     const row = (label, bv, av) => "<div class='metric'>" + label + "</div><div class='b'>" + bv + "</div><div class='arrow'>→</div><div class='a'>" + av + "</div>";
-    const hrs = (v) => (isNum(v) ? (v < 2 ? minutes(v) + "<small style='font-size:.5em'> min</small>" : v + "<small style='font-size:.5em'> h</small>") : "–");
-    const pc = (v) => (isNum(v) ? v + "<small style='font-size:.5em'>%</small>" : "–");
-    const dd = (v) => (isNum(v) ? v + "<small style='font-size:.5em'> days</small>" : "–");
-    box.innerHTML = "<h3>Before and after the analyser</h3>" +
-      "<p class='own-sub'>" + escapeHtml(sc.label) + " against its own past. Before: " + monthLabel(b.from) + " to " + monthLabel(b.to) + ". After: " + monthLabel(a.from) + " to " + monthLabel(a.to) + ".</p>" +
+    const u = (t) => "<small style='font-size:.5em'>" + t + "</small>";
+    const hrs = (v) => (isNum(v) ? (v < 2 ? minutes(v) + u(" min") : v + u(" h")) : "–");
+    const pc = (v) => (isNum(v) ? v + u("%") : "–");
+    const dd = (v) => (isNum(v) ? v + u(" days") : "–");
+    const sub = sc.kind === "community"
+      ? escapeHtml(sc.label) + " against its own past. Before: " + monthLabel(b.from) + " to " + monthLabel(b.to) + ". With analyser: " + monthLabel(a.from) + " to " + monthLabel(a.to) + "."
+      : "The " + sc.own.communities + " communities with an analyser" + (sc.kind === "region" ? " in " + escapeHtml(sc.label) : "") + ", each against its own months before the analyser arrived (to Nov 2025). Pooled, not compared with each other.";
+    box.innerHTML = head + "<p class='own-sub'>" + sub + "</p>" +
       "<div class='own-grid'><div class='hd'>Before</div><div></div><div class='hd'>With analyser</div>" +
       row("Median time to result", hrs(b.tat_lab_h), hrs(isNum(a.tat_poct_h) ? a.tat_poct_h : a.tat_lab_h)) +
       row("Treated positives treated the same day", pc(b.ttt_all.same_day_pct), pc(a.ttt_all.same_day_pct)) +
       row("Median days from visit to treatment", dd(b.ttt_all.median_days), dd(a.ttt_all.median_days)) +
-      row("Share positive", pc(b.positivity), pc(a.positivity)) +
-      "</div><p class='caveat small'>Different lengths and seasons. Before the analyser, some same-day treatment was given before the lab result came back. A dash means small numbers.</p>";
+      row("Share positive (should not change: the test finds infection, it does not prevent it)", pc(b.positivity), pc(a.positivity)) +
+      "</div><p class='caveat small'>Before and after cover different lengths and seasons. Before the analyser, some same-day treatment was given before the lab result came back. A dash means small numbers. This shows what changed in these records, not proof of what caused it.</p>";
   }
 
   // ---------- 4. read-out ---------------------------------------------------
@@ -625,9 +632,9 @@
     const out = [];
 
     if (w.tests === "<5" || !isNum(w.tests) || w.tests === 0) {
-      out.push("<p>In " + period + ", fewer than 5 Strep A tests were recorded at " + escapeHtml(who) + ". The details are not shown, to protect privacy.</p>");
+      out.push("<p>From " + period + ", fewer than 5 Strep A tests were recorded at " + escapeHtml(who) + ". The details are not shown, to protect privacy.</p>");
     } else {
-      let p1 = "In " + period + ", " + escapeHtml(who) + " ran " + T(wk, "tests", cnt) + " Strep A tests";
+      let p1 = "From " + period + ", " + escapeHtml(who) + " ran " + T(wk, "tests", cnt) + " Strep A tests";
       if (isNum(w.poct) && w.poct > 0 && isNum(w.lab) && w.lab > 0) p1 += ": " + T(wk, "poct", cnt) + " on the clinic's own analyser and " + T(wk, "lab", cnt) + " by lab culture.";
       else if (isNum(w.poct) && w.poct > 0) p1 += ", all on the clinic's own analyser.";
       else if (isNum(w.lab) && w.lab > 0) p1 += ", all by lab culture.";
@@ -683,7 +690,7 @@
 
   function renderMemo(sc) {
     const memo = buildMemo(sc);
-    $("memoTitle").textContent = scopeName(sc) + (sc.kind === "community" ? " · " + sc.clinic : "");
+    $("memoTitle").textContent = sc.kind === "community" ? (sc.clinic.startsWith(sc.label) ? sc.clinic : sc.label + " · " + sc.clinic) : scopeName(sc);
     $("memoPeriod").textContent = memo.period + ", compared with " + memo.periodLy;
     $("memoBody").innerHTML = memo.html;
     // step 2: re-read every number from the data file and compare with the text

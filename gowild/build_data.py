@@ -116,6 +116,9 @@ def cell(g: pd.DataFrame, visits_n: int) -> dict:
         return {
             "treated": sup(n),
             **parts(same_day=same, d1_2=d12, d3_plus=d3),
+            # Fallback for charts when one of the three parts is small:
+            # same day vs any later day.
+            "two": parts(same_day=same, later=d12 + d3),
             "same_day_pct": share(same, n),
             "d1_2_pct": share(d12, n),
             "d3_plus_pct": share(d3, n),
@@ -186,14 +189,21 @@ def build():
             vmask_w = (vv["month"] >= a) & (vv["month"] <= b)
             windows[wk] = cell(g[wmask], int(vmask_w.sum())) | {"from": a, "to": b}
         own = {}
-        start = extra.get("poct_start")
-        if start:
-            sm = start[:7]
-            before = g[(g["month"] < sm)]
-            after = g[(g["month"] >= sm) & (g["month"] != PARTIAL_MONTH)]
+        # Before and after the analyser, each community against its own
+        # months: rows before that community's start date vs from it on.
+        starts = comms.set_index("community_id")["poct_start_date"].dropna().str[:7]
+        g_start = g["community_id"].map(starts)
+        v_start = vv["community_id"].map(starts)
+        if g_start.notna().any():
+            b_mask = g_start.notna() & (g["month"] < g_start)
+            a_mask = g_start.notna() & (g["month"] >= g_start) & (g["month"] != PARTIAL_MONTH)
+            vb = v_start.notna() & (vv["month"] < v_start)
+            va = v_start.notna() & (vv["month"] >= v_start) & (vv["month"] != PARTIAL_MONTH)
+            sm = extra.get("poct_start")
             own = {
-                "before": cell(before, int((vv["month"] < sm).sum())) | {"from": months[0], "to": (pd.Period(sm) - 1).strftime("%Y-%m")},
-                "after": cell(after, int(((vv["month"] >= sm) & (vv["month"] != PARTIAL_MONTH)).sum())) | {"from": sm, "to": "2025-11"},
+                "before": cell(g[b_mask], int(vb.sum())) | {"from": months[0], "to": (pd.Period(sm[:7]) - 1).strftime("%Y-%m") if sm else None},
+                "after": cell(g[a_mask], int(va.sum())) | {"from": sm[:7] if sm else None, "to": "2025-11"},
+                "communities": int(g.loc[g_start.notna(), "community_id"].nunique()),
             }
         scopes[key] = {
             "key": key,
