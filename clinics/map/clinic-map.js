@@ -10,7 +10,8 @@
     usual: { colour: '#4E8F6A', word: 'As usual' },
     quieter: { colour: '#6C8CA3', word: 'Quieter than usual' },
     small: { colour: '#B5A892', word: 'Too few to say' },
-    none: { colour: '#CFC4B2', word: 'No data yet' }
+    none: { colour: '#CFC4B2', word: 'No data yet' },
+    hidden: { colour: '#A39B8F', word: 'Not sharing with the region' }
   };
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var TEAL = '#1F6F6B', TERRACOTTA = '#C8643B', SAND = '#EADFCF';
@@ -135,6 +136,8 @@
     if (months.indexOf(opts.month) < 0) monthIdx = nMonths - 1;
     var myClinicId = opts.myClinicId || null;
     var canSeeCounts = typeof opts.canSeeCounts === 'function' ? opts.canSeeCounts : function () { return true; };
+    // A clinic that has turned off sharing its activity level: neutral column of fixed height, no status, no counts
+    var canSeeStatus = typeof opts.canSeeStatus === 'function' ? opts.canSeeStatus : function () { return true; };
     var destroyed = false, playing = false, playTimer = null, focusRegionId = null, selectedId = null, hoverId = null;
 
     /* ---------- DOM ---------- */
@@ -157,7 +160,7 @@
 
     var legend = el('div', 'cmap-legend');
     legend.innerHTML = '<h4>Activity this month</h4>' +
-      ['busier', 'usual', 'quieter', 'small'].map(function (k) {
+      ['busier', 'usual', 'quieter', 'small'].concat(typeof opts.canSeeStatus === 'function' ? ['hidden'] : []).map(function (k) {
         return '<div class="row"><span class="dot" style="background:' + STATUS[k].colour + '"></span>' + STATUS[k].word + '</div>';
       }).join('') +
       '<div class="note">Column height is visits in the month. Each clinic is compared only with its own usual for the time of year. Columns glow once point-of-care testing has started. Counts under 5 show as &lt;5.</div>' +
@@ -355,6 +358,7 @@
 
     /* ---------- Month state ---------- */
     function cell(k, i) {
+      if (!canSeeStatus(k.d)) return { visits: null, usual: null, status: 'hidden' };
       var w = k.d.w[win], v = w.visits[i], st = w.status[i];
       if (v == null) st = 'none'; else if (!STATUS[st]) st = 'small';
       return { visits: v, usual: w.usual[i], status: st };
@@ -364,6 +368,7 @@
     function clinicHtml(k, withMe) {
       var c = cell(k, monthIdx), st = STATUS[c.status];
       var n = '';
+      if (c.status === 'hidden') return (withMe && k.d.id === myClinicId ? '<span class="me">Your clinic</span>' : '') + '<b>' + esc(k.d.clinic) + '</b><span class="st"><span class="dot" style="background:' + st.colour + '"></span>' + st.word + '</span>';
       if (c.status !== 'none' && canSeeCounts(k.d)) n = '<span class="n">' + countText(c.visits) + ' visits' + (win === '3' ? ' (3 months)' : '') + ' · usual ' + countText(c.usual) + '</span>';
       return (withMe && k.d.id === myClinicId ? '<span class="me">Your clinic</span>' : '') + '<b>' + esc(k.d.clinic) + '</b><span class="st"><span class="dot" style="background:' + st.colour + '"></span>' + st.word + '</span>' + n +
         (isLive(k, monthIdx) ? '' : '<span class="n">Point-of-care testing not started yet</span>');
@@ -372,7 +377,7 @@
       var liveCount = 0, started = [];
       clinics.forEach(function (k) {
         var c = cell(k, monthIdx), live = isLive(k, monthIdx);
-        k.status = c.status; k.hT = heightFor(c.visits); k.liveT = live ? 1 : 0; k.busyT = c.status === 'busier' ? 1 : 0;
+        k.status = c.status; k.hT = c.status === 'hidden' ? 1.1 : heightFor(c.visits); k.liveT = live && c.status !== 'hidden' ? 1 : 0; k.busyT = c.status === 'busier' ? 1 : 0;
         k.colT.set(STATUS[c.status].colour);
         if (live) liveCount++;
         if (prevIdx != null && monthIdx === prevIdx + 1 && live && !isLive(k, prevIdx)) started.push(k);
@@ -640,6 +645,7 @@
       },
       getMonth: function () { return months[monthIdx]; },
       setWindow: function (wv) { win = String(wv) === '3' ? '3' : '1'; computeTotals(); applyMonth(null); return api; },
+      refresh: function () { applyMonth(null); return api; },
       setMyClinic: function (id) { myClinicId = id || null; markMine(); applyMonth(null); return api; },
       play: function () {
         if (playing) return api; playing = true; syncPlay();

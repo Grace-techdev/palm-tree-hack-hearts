@@ -10,7 +10,7 @@ python3 -m http.server 5191 --directory clinics
 
 Then open http://localhost:5191/map/demo.html. Opening `clinics/map/demo.html` from disk also works. No install, no build, no network: three.js is vendored in `vendor/` and the coastline is a local file, so it runs offline and deploys as static files.
 
-URL options for the demo page: `?theme=day` (default is night), `?still` (no motion), `?region=R11`, `?clinic=C037`, `?month=2025-11`, `?window=3`.
+URL options for the demo page: `?theme=day` (default is night), `?still` (no motion), `?region=R11`, `?clinic=C037`, `?month=2025-11`, `?window=3`, `?hide=C036` (show a clinic as not sharing).
 
 ## Demo keys
 
@@ -56,6 +56,7 @@ const map = ClinicMap.mount(element, {
   keys: false,                // true = demo keys on the whole window; false = only while the map has focus
   still: false,               // true disables motion; defaults to the system "reduce motion" setting
   canSeeCounts: (clinic) => true,   // return false to show only the activity level for a clinic
+  canSeeStatus: (clinic) => true,   // return false for a clinic that is not sharing: neutral column, "Not sharing with the region", no counts
   onSelect: (clinic) => {},
   onMonthChange: (yyyyMm) => {},
   onRegionFocus: (regionOrNull) => {}
@@ -75,6 +76,7 @@ The element needs a height (for example 560px). The module injects its own style
 | `map.showHelpArc(fromId, toId, { label, arrivedLabel })` | Animated arc from the helping clinic to the clinic that asked |
 | `map.clearHelpArcs()` | Remove help arcs |
 | `map.demoHelp()` | The H key: a sample help arc in the focused region |
+| `map.refresh()` | Re-read `canSeeCounts` and `canSeeStatus` after a sharing setting changes |
 | `map.setMyClinic(id)`, `map.setTheme('night')`, `map.resize()`, `map.destroy()` | Housekeeping |
 
 Help board hook: when an offer is accepted, call `map.showHelpArc(offer.from, request.from)`.

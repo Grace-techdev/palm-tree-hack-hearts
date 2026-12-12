@@ -31,6 +31,7 @@
     myClinicId: q.get('clinic') || null,
     region: q.get('region') || null,
     window: q.get('window') || '1',
+    canSeeStatus: q.get('hide') ? function (c) { return q.get('hide').split(',').indexOf(c.id) < 0; } : null,
     demoHelp: { from: 'C036', to: 'C037' }
   });
   window.addEventListener('keydown', function (e) { if (e.key === 'k' || e.key === 'K') document.getElementById('keys').classList.toggle('is-hidden'); });
