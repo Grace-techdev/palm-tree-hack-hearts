@@ -382,7 +382,7 @@ export class Wall {
         R = PAL.quiet;
       }
     }
-    const dim = this.focus !== null && this.focus !== c.m ? 0.42 : 1;
+    const dim = this.focus !== null && this.focus !== c.m ? 0.2 : 1;
     this.left.setColorAt(i, this.tmp.copy(L).multiplyScalar(dim));
     this.right.setColorAt(i, this.tmp.copy(R).multiplyScalar(dim));
   }
@@ -400,8 +400,8 @@ export class Wall {
       c.hot = lensHit && (this.focus === null || focused);
       c.tx = focused ? c.fx : c.wx;
       c.ty = focused ? c.fy : c.wy;
-      c.tz = focused ? 6 : c.hot ? 2.5 : 0;
-      c.ts = !shown ? 0 : focused ? c.fs : c.hot ? 2.3 : 1;
+      c.tz = focused ? (c.hot ? 9 : 6) : c.hot ? 2.5 : 0;
+      c.ts = !shown ? 0 : focused ? (c.hot ? c.fs * 1.18 : c.fs) : c.hot ? 2.3 : 1;
       c.tg = split && (this.lens === 0 || this.lens === 2) ? (need ? 0.62 : 0.2) : 0;
       if (c.hot) this.hot.push(i);
       this.paint(c, i);

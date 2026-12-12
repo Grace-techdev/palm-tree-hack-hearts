@@ -65,6 +65,8 @@ export function Board() {
   const [qr, setQr] = useState('');
   const [base, setBase] = useState(location.origin);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const headRef = useRef<HTMLElement>(null);
+  const [headBottom, setHeadBottom] = useState(Math.round(window.innerHeight * 0.3));
   const wallRef = useRef<Wall | null>(null);
   const capsules = useMemo(buildCapsules, []);
   const cur = shared.month;
@@ -86,10 +88,19 @@ export function Board() {
     wallRef.current?.setInsets({
       left: dockW + 44,
       right: 44,
-      top: Math.round(h * 0.285),
-      bottom: Math.round(h * 0.15),
+      top: headBottom + 18,
+      bottom: Math.max(118, Math.round(h * 0.15)),
     });
-  }, [dockW, h, w]);
+  }, [dockW, h, w, headBottom]);
+  useEffect(() => {
+    const el = headRef.current;
+    if (!el) return;
+    const measure = () => setHeadBottom(Math.round(el.getBoundingClientRect().bottom));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     wallRef.current?.setRevealed(revealed);
@@ -138,7 +149,7 @@ export function Board() {
         setRevealed(next);
         act.setMonth(next);
       },
-      revealed < 0 ? 200 : 360 + MONTHS[next].tests * 0.9,
+      revealed < 0 ? 200 : 260 + MONTHS[next].tests * 0.7,
     );
     return () => window.clearTimeout(t);
   }, [playing, revealed]);
@@ -286,52 +297,58 @@ export function Board() {
         </div>
       )}
 
-      <header className="b-head" style={{ left: dockW + 44 }}>
+      <header className="b-head" ref={headRef} style={{ left: dockW + 44 }}>
         <div className="b-title">
           <Mark size={30} />
           <h1>
-            Every result is checked twice. <em>Then a person says yes.</em>
+            Every result, checked twice. <em>Then a person says yes.</em>
           </h1>
         </div>
         <div className="lenses">
           <button className={lens === 0 ? 'on' : ''} onClick={() => setLens(0)}>
-            <kbd>0</kbd>
-            <span>All three checks</span>
+            <span>
+              <kbd>0</kbd> All three checks
+            </span>
             <b>{revealed < 0 ? '0' : sofar.runs.toLocaleString('en-AU')}</b>
             <i>analyser runs so far</i>
           </button>
           <button className={lens === 1 ? 'on' : ''} onClick={() => setLens(1)}>
-            <kbd>1</kbd>
-            <span>Machine and record</span>
+            <span>
+              <kbd>1</kbd> Machine and record
+            </span>
             <b>
               {(sofar.runs + sofar.resent).toLocaleString('en-AU')} → {sofar.runs.toLocaleString('en-AU')}
             </b>
             <i>messages to runs · {count(sofar.resent)} arrived twice</i>
           </button>
           <button className={lens === 2 ? 'on' : ''} onClick={() => setLens(2)}>
-            <kbd>2</kbd>
-            <span>Analyser and lab</span>
+            <span>
+              <kbd>2</kbd> Analyser and lab
+            </span>
             <b>{agreePct && sofar.cultured >= 5 ? `${agreePct}% agree` : 'agree'}</b>
             <i>
               {count(sofar.cultured)} tested both ways · {count(dis)} differ
             </i>
           </button>
           <button className={lens === 3 ? 'on' : ''} onClick={() => setLens(3)}>
-            <kbd>3</kbd>
-            <span>First run and repeat</span>
+            <span>
+              <kbd>3</kbd> First run and repeat
+            </span>
             <b>{count(sofar.failed)} repeated</b>
             <i>{count(sofar.still)} still no valid result, sent to lab</i>
           </button>
         </div>
-        <p className="lensnote">{lensNote}</p>
         <div className="b-month">
-          <h2>{revealed < 0 ? 'July 2023 to December 2025' : monthLabel(row.month)}</h2>
-          {revealed >= 0 && (
-            <p className={approval ? 'ok' : curOpen.length ? 'hot' : 'ready'}>
-              {row.partial ? 'Part month. ' : ''}
-              {status}
-            </p>
-          )}
+          <div>
+            <h2>{revealed < 0 ? 'July 2023 to December 2025' : monthLabel(row.month)}</h2>
+            {revealed >= 0 && (
+              <p className={approval ? 'ok' : curOpen.length ? 'hot' : 'ready'}>
+                {row.partial ? 'Part month. ' : ''}
+                {status}
+              </p>
+            )}
+          </div>
+          <p className="lensnote">{lensNote}</p>
         </div>
       </header>
 
@@ -393,21 +410,13 @@ export function Board() {
           </div>
         </div>
         <div className="b-keys">
-          <span>
-            <kbd>Space</kbd> replay
-          </span>
-          <span>
-            <kbd>D</kbd> March 2025
-          </span>
-          <span>
-            <kbd>Z</kbd> {zoom ? 'back to the wall' : 'open month'}
-          </span>
-          <span>
-            <kbd>C</kbd> confirm
-          </span>
-          <span>
-            <kbd>R</kbd> reset
-          </span>
+          <span><kbd>Space</kbd> replay</span>
+          <span><kbd>← →</kbd> month</span>
+          <span><kbd>D</kbd> March 2025</span>
+          <span><kbd>Z</kbd> {zoom ? 'back to the wall' : 'open month'}</span>
+          <span><kbd>0-3</kbd> checks</span>
+          <span><kbd>C</kbd> confirm</span>
+          <span><kbd>R</kbd> reset</span>
           <small>{program.source} No real people.</small>
         </div>
       </footer>

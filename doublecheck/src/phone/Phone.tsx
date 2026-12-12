@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MONTHS, count, monthLabel, program } from '../data/program';
 import { autoLines, checksFor, noteLines, noteTitle } from '../checks';
 import { act, confirmationsFor, params, useShared } from '../store';
@@ -36,6 +36,13 @@ export function Phone({ docked }: { docked?: boolean }) {
   const approval = s.approvals[row.month];
   const unlocked = open.length === 0;
   const note = noteLines(row, conf);
+  // When the last check is confirmed, bring the note into view.
+  const noteRef = useRef<HTMLElement>(null);
+  const wasUnlocked = useRef(unlocked);
+  useEffect(() => {
+    if (unlocked && !wasUnlocked.current) noteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    wasUnlocked.current = unlocked;
+  }, [unlocked, s.month]);
   const confirmers = [...new Set(checks.map((c) => conf[c.id]?.by).filter(Boolean))] as string[];
 
   const copy = () => {
@@ -174,7 +181,7 @@ export function Phone({ docked }: { docked?: boolean }) {
           </ul>
         </section>
 
-        <section className={`note ${unlocked ? 'note--open' : 'note--locked'} ${approval ? 'note--approved' : ''}`}>
+        <section ref={noteRef} className={`note ${unlocked ? 'note--open' : 'note--locked'} ${approval ? 'note--approved' : ''}`}>
           <p className="pair">{approval ? 'Approved for sharing' : unlocked ? 'Ready for a named person' : 'Locked'}</p>
           <h3>{noteTitle(row)}</h3>
           {!unlocked ? (
