@@ -75,7 +75,7 @@ code { display: block; font-family: var(--mono); font-size: 10px; line-height: 1
 @keyframes halfL { from { transform: translateX(28%); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes halfR { from { transform: translateX(-28%); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes dissolve { to { opacity: 0.42; transform: scale(0.94); filter: saturate(0.3); } }
+@keyframes dissolve { to { opacity: 0.55; transform: scale(0.97); filter: saturate(0.3); } }
 @keyframes settle { from { transform: scale(0.94); opacity: 0.4; } to { transform: none; opacity: 1; } }
 
 /* ---------- phone ---------- */
@@ -200,9 +200,16 @@ code { display: block; font-family: var(--mono); font-size: 10px; line-height: 1
 .sigs .sig-half b { font-size: clamp(13px, 1.02vw, 18px); }
 .sigs .sig-verdict { grid-area: v; font-size: clamp(12.5px, 1vw, 18px); align-self: end; }
 .sigs .sig-action, .sigs .sig-checked { grid-area: a; font-size: clamp(11px, 0.84vw, 15px); line-height: 1.3; align-self: start; padding: 7px 12px 8px; }
-.sigs--many .sig-why { display: none; }
-.sigs--many .sig { grid-template-areas: 'k cap v' 'h cap a' 'h cap a'; padding: 0.8vh 18px; }
+.sigs--many { gap: 0.8vh; }
+.sigs--many .sig-why, .sigs--many .sig-verdict { display: none; }
+.sigs--many .sig { grid-template-areas: 'k cap a' 'h cap a'; grid-template-rows: auto 1fr; padding: 0.7vh 18px; align-items: center; }
+.sigs--many .sig h4 { align-self: start; }
+.sigs--many .sig-half { padding: 4px 12px 5px; }
 .sigs--many .sig-half span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sigs--many .sig-action { align-self: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding: 6px 12px; }
+.sigs--many .sig-action small { display: inline; margin-right: 8px; }
+.sigs--many .sig-action em { display: none; }
+.sigs--many .sig-checked { align-self: center; }
 .sigs-none { grid-column: 1 / -1; justify-self: center; text-align: center; display: grid; justify-items: center; gap: 10px; background: rgba(15, 26, 46, 0.9); border: 1px solid var(--line-2); border-radius: 22px; padding: 28px 36px; max-width: 46ch; }
 .sigs-none b { font-family: var(--display); font-size: 30px; }
 .sigs-none span { color: var(--muted); font-size: 15px; line-height: 1.4; }

@@ -149,8 +149,13 @@ export function Board() {
   useEffect(() => {
     if (!playing) return;
     if (revealed >= LAST) {
-      setPlaying(false);
-      return;
+      // The replay ends on the demo month, opened: signal, double check, act.
+      const t = window.setTimeout(() => {
+        setPlaying(false);
+        act.setMonth(DEMO_MONTH);
+        setZoom(true);
+      }, 1100);
+      return () => window.clearTimeout(t);
     }
     const next = revealed + 1;
     const t = window.setTimeout(

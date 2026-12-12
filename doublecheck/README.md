@@ -58,8 +58,8 @@ python3 doublecheck/build_data.py
 ## Demo path (two minutes)
 
 1. Load the page. Ten-second opening: "A clinic goes quiet. Treatment waits a day. An analyser keeps failing. What needs me this month?"
-2. The program replays month by month, July 2023 to December 2025 (December is a part month). One capsule is one test. Glowing capsules above a month are its signals. The headline counts them: "3 things need you this month".
-3. Press `D` for April 2025. Three rows read left to right: signal, double check, act. Treatment is waiting at one clinic (the result was back in under an hour, so the wait is in the treatment step). One analyser has more failed runs than its own usual. One analyser was down, and the tests went to the lab, so no action is needed.
+2. The program replays month by month, July 2023 to December 2025 (December is a part month). One capsule is one test. Glowing capsules above a month are its signals. The headline counts them.
+3. The replay ends by opening April 2025 (or press `D` at any time): "3 things need you this month". Three rows read left to right: signal, double check, act. Treatment is waiting at one clinic (the result was back in under an hour, so the wait is in the treatment step). One analyser has more failed runs than its own usual. One analyser was down, and the tests went to the lab, so no action is needed.
 4. On the phone (docked, or a real phone from the QR code): Act, Act, Not needed. The big screen follows each tap.
 5. "This month's actions" unlocks. Type a name, approve. The month turns mint on the wall, and "See this month's dashboard" opens Hours, Not Days with the approval attached.
 6. If there is time: `→` to a month with a quiet clinic, or `1` `2` `3` to show what was checked automatically (resent messages, analyser against lab, first run against repeat).
@@ -83,6 +83,7 @@ python3 doublecheck/build_data.py
 - Thresholds for the signals are our own first guesses, for a clinic to tune. The suggested actions are fixed sentences per signal type, not clinical advice.
 - "Did the feed stop?" compares clinic visits with analyser messages. In this dataset the two always fall together, so no feed fault is ever found.
 - The note is a fixed template. There is no AI call in this build.
+- Every wide screen opened on the same room follows and drives the same month, so a second laptop on the default room moves the first one during its replay. Give a second big screen its own room, for example `?room=rehearsal`.
 - The relay keeps state in memory with no sign-in, and "named person" is a typed name. `npm run build` gives a static site that works on one device without sync.
 - The link back to the dashboard assumes it is served on http://localhost:8796 unless `return` says otherwise.
 

@@ -222,7 +222,8 @@ export class Wall {
         }
       }
     }
-    this.retarget();
+    // Without animation the wall is placed at once, so it is complete on the first frame.
+    this.retarget(!animate);
   }
 
   setFocus(m: number | null) {
@@ -403,7 +404,7 @@ export class Wall {
         R = PAL.quiet;
       }
     }
-    const dim = this.focus !== null ? (this.focus === c.m ? 0.55 : 0.22) : 1;
+    const dim = this.focus !== null ? (this.focus === c.m ? 1 : 0.5) : 1;
     this.left.setColorAt(i, this.tmp.copy(L).multiplyScalar(dim));
     this.right.setColorAt(i, this.tmp.copy(R).multiplyScalar(dim));
   }
