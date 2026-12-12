@@ -182,3 +182,7 @@ form.inline input { flex: 1; min-width: 200px; }
 .call-note { margin-top: 14px; padding: 10px 14px; border-radius: 12px; font-weight: 600; }
 .call-note.ok { background: var(--teal-tint); color: var(--teal); }
 .call-note.bad { background: #F8E9E1; color: #9C4625; }
+.call-listen { margin-top: 12px; font-size: 14px; font-weight: 600; }
+.call-listen:empty { display: none; }
+.call-listen.ok { color: var(--teal); }
+.call-listen.warn { color: #9C4625; background: #F8E9E1; padding: 10px 14px; border-radius: 12px; }
