@@ -55,9 +55,9 @@
   <script src="data.js"></script>
   <script src="app.js"></script>
   <script type="module">
-    // Family alert call (alerts/). Loads from the same server when the repo root or the relay serves the app,
-    // otherwise from the relay on port 5199. If neither is there the app simply runs without calls.
-    const sources = ["../alerts/client/autowire.js", location.protocol + "//" + location.hostname + ":5199/alerts/client/autowire.js"];
+    // Family alert call. alerts-client/ is a copy of alerts/client/ (this app is served with community/ as the
+    // web root); the relay on port 5199 is the fallback. If neither loads, the app simply runs without calls.
+    const sources = ["./alerts-client/autowire.js", location.protocol + "//" + location.hostname + ":5199/alerts/client/autowire.js"];
     for (const src of sources) { try { await import(src); break; } catch (err) { /* try the next one */ } }
   </script>
 </body>
