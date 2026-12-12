@@ -8,6 +8,9 @@
   var KEY = "palm-tree-community";
   var ALERT_KEY = "palm-tree-alert-optin";   // holds the community id when the family opted in
   var ALERT_EVENT = "palm-tree:alert-optin"; // fired on window when the choice changes
+  var PHONE_KEY = "palm-tree-alert-phone";   // the number given at sign-up (demo number only)
+  var ASKED_KEY = "palm-tree-alert-asked";   // community id once the sign-up step has been answered
+  var DEMO_PHONE = "0400 000 000";           // not a real number; nothing is ever dialled
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July",
     "August", "September", "October", "November", "December"];
 
@@ -19,7 +22,8 @@
     community: null,
     month: DATA.now,
     tab: "month",
-    speaking: false
+    speaking: false,
+    signup: false
   };
 
   var LEVELS = {
@@ -137,18 +141,65 @@
     announceOptIn();
   }
 
-  function alertCard(c) {
+  function phoneNumber() {
+    try { return localStorage.getItem(PHONE_KEY) || DEMO_PHONE; } catch (err) { return DEMO_PHONE; }
+  }
+
+  function asked() {
+    try { return !!state.community && localStorage.getItem(ASKED_KEY) === state.community; }
+    catch (err) { return true; }
+  }
+
+  /* Sign up once (or turn calls off); after that the app listens in the background. */
+  function signUp(on) {
+    try {
+      localStorage.setItem(ASKED_KEY, state.community);
+      if (on) { localStorage.setItem(PHONE_KEY, DEMO_PHONE); }
+    } catch (err) { /* private mode */ }
+    setOptIn(on);
+  }
+
+  /* Quiet status line on "This month": Calls on · number · Change. */
+  function callLine() {
     var on = optedIn();
-    return '<section class="card alert-card" id="alert-optin">' +
-      '<div class="switch-row">' +
-        '<div class="switch-text">' + ICON.phone + '<div><h3 id="alert-label">Get a call if something serious happens in my community</h3>' +
-        '<p class="small" id="alert-help">' + (on
-          ? "On. " + esc(c.clinic) + " can ring this phone with a short spoken message."
-          : "Off. Turn on and " + esc(c.clinic) + " can ring this phone with a short spoken message.") +
-          ' <span id="alert-status">' + (on ? esc(ALERT_STATUS[alertStatus] || "") : "") + '</span></p></div></div>' +
-        '<button class="switch' + (on ? " on" : "") + '" id="alert-switch" role="switch" aria-checked="' + on +
-          '" aria-labelledby="alert-label" aria-describedby="alert-help"><i></i></button>' +
-      '</div></section>';
+    return '<div class="calls' + (on ? " on" : "") + '" id="alert-optin">' + ICON.phone +
+      '<div class="calls-text">' + (on
+        ? '<b>Calls on</b> · ' + esc(phoneNumber())
+        : '<b>Calls off</b>') +
+        '<span class="calls-conn" id="alert-status">' + (on ? esc(ALERT_STATUS[alertStatus] || "") : "") + '</span></div>' +
+      '<button class="link-btn" id="calls-change">' + (on ? "Change" : "Turn on") + '</button></div>';
+  }
+
+  function renderSignup(c) {
+    var on = optedIn();
+    tabs.hidden = true;
+    screen.innerHTML =
+      '<p class="kicker">Stay in the loop</p>' +
+      '<h1 class="title">Get a call from your clinic</h1>' +
+      '<p class="lead">If something serious is happening in ' + esc(c.name) + ', ' + esc(c.clinic) +
+        ' can ring you with a short spoken message. You do not need to keep checking the app.</p>' +
+      '<section class="card signup">' +
+        '<label class="field-label" for="su-phone">Your mobile number</label>' +
+        '<input class="search field" id="su-phone" type="tel" value="' + esc(phoneNumber()) + '" readonly aria-describedby="su-phone-help">' +
+        '<p class="small" id="su-phone-help">Demo number. It is not a real number and nothing is dialled.</p>' +
+        '<label class="check"><input type="checkbox" id="su-consent" checked>' +
+          '<span>Call me if something serious is happening in ' + esc(c.name) + '</span></label>' +
+      '</section>' +
+      '<button class="primary-btn" id="su-yes">' + ICON.phone + '<span>Yes, call me</span></button>' +
+      '<button class="link-btn link-center" id="su-no">' + (on ? "Turn calls off" : "Not now") + '</button>' +
+      '<p class="small" style="text-align:center">You can change this any time on the "This month" screen.</p>';
+    var yes = document.getElementById("su-yes");
+    var consent = document.getElementById("su-consent");
+    consent.addEventListener("change", function () { yes.disabled = !consent.checked; });
+    function done(turnOn) {
+      signUp(turnOn);
+      state.signup = false;
+      render();
+      screen.scrollTop = 0;
+      showToast(turnOn ? "Calls are on for " + c.name + "." : "Calls are off. You can turn them on any time.");
+    }
+    yes.addEventListener("click", function () { done(true); });
+    document.getElementById("su-no").addEventListener("click", function () { done(false); });
   }
 
   /* ---------- screens ---------- */
@@ -181,7 +232,9 @@
       state.tab = "month";
       state.month = DATA.now;
       try { localStorage.setItem(KEY, state.community); } catch (err) { /* private mode */ }
+      state.signup = !asked();
       render();
+      screen.scrollTop = 0;
     });
   }
 
@@ -243,7 +296,7 @@
         Math.round(46 * s.rel / maxRel) + 'px"></div><div class="lab">' + s.month.slice(0, 1) + '</div></div>';
     }).join("");
 
-    screen.innerHTML = topbar(c) +
+    screen.innerHTML = topbar(c) + callLine() +
       '<div class="stepper">' +
         '<button id="prev" aria-label="Earlier month"' + (idx === 0 ? " disabled" : "") + '>' + ICON.back + '</button>' +
         '<div class="when">' + monthLabel(state.month) + '<small>' + (isNow ? "Latest update" : "Earlier update") + '</small></div>' +
@@ -263,7 +316,6 @@
       '<button class="cta" id="go-look">' + ICON.clinic +
         '<span><b data-speak>Sores or a sore throat? Come in and get checked.</b>' +
         '<span data-speak>' + esc(c.clinic) + '. ' + (hasPoct(c) ? "The test takes about an hour." : "Come in early.") + '</span></span></button>' +
-      alertCard(c) +
       '<section class="card"><h3>How it has been going</h3>' +
         '<p data-speak>' + trend + '</p>' +
         '<div class="dots" role="img" aria-label="Level for each of the last ' + run.length + ' months">' + bars + '</div>' +
@@ -427,6 +479,7 @@
   function render() {
     var c = state.community && community();
     if (!c) { renderPicker(); return; }
+    if (state.signup) { renderSignup(c); return; }
     tabs.hidden = false;
     [].forEach.call(tabs.querySelectorAll(".tab"), function (t) {
       var on = t.getAttribute("data-tab") === state.tab;
@@ -437,19 +490,20 @@
     document.getElementById("change").addEventListener("click", function () {
       stopSpeaking();
       state.community = null;
-      try { localStorage.removeItem(KEY); localStorage.removeItem(ALERT_KEY); } catch (err) { /* private mode */ }
+      try {
+        localStorage.removeItem(KEY); localStorage.removeItem(ALERT_KEY); localStorage.removeItem(ASKED_KEY);
+      } catch (err) { /* private mode */ }
       announceOptIn();
       render();
       screen.scrollTop = 0;
     });
-    var sw = document.getElementById("alert-switch");
-    if (sw) {
-      sw.addEventListener("click", function () {
-        var top = screen.scrollTop;
-        setOptIn(!optedIn());
+    var cc = document.getElementById("calls-change");
+    if (cc) {
+      cc.addEventListener("click", function () {
+        stopSpeaking();
+        state.signup = true;
         render();
-        screen.scrollTop = top;
-        showToast(optedIn() ? "Calls are on for " + community().name + "." : "Calls are off.");
+        screen.scrollTop = 0;
       });
     }
     var sp = document.getElementById("speak");
@@ -464,19 +518,27 @@
 
   // Left and right arrow keys step through months (handy on a projector).
   document.addEventListener("keydown", function (e) {
-    if (!state.community || state.tab !== "month" || e.target.tagName === "INPUT") { return; }
+    if (!state.community || state.signup || state.tab !== "month" || e.target.tagName === "INPUT") { return; }
     if (e.key === "ArrowLeft") { step(-1); }
     if (e.key === "ArrowRight") { step(1); }
   });
 
   try { state.community = localStorage.getItem(KEY); } catch (err) { /* private mode */ }
-  if (location.hash.length > 1) {
-    // Demo shortcut: /#C050 opens a community directly, then behaves like a saved choice.
-    state.community = location.hash.slice(1);
+  // Demo shortcuts: /#C050 opens a community directly, and that link or ?demo lands already
+  // signed up for calls, so in a pitch the phone simply rings when the clinic presses the button.
+  var demo = /[?&]demo\b/.test(location.search);
+  if (location.hash.length > 1 || demo) {
+    if (location.hash.length > 1) { state.community = location.hash.slice(1); }
+    if (!state.community || !community()) { state.community = "C050"; }
     try {
-      if (community()) { localStorage.setItem(KEY, state.community); }
+      localStorage.setItem(KEY, state.community);
+      localStorage.setItem(ASKED_KEY, state.community);
+      localStorage.setItem(PHONE_KEY, DEMO_PHONE);
+      localStorage.setItem(ALERT_KEY, state.community);
       history.replaceState(null, "", location.pathname);
     } catch (err) { /* private mode */ }
+  } else if (state.community && community() && !asked()) {
+    state.signup = true;
   }
   window.addEventListener("pagehide", stopSpeaking);
   window.addEventListener("palm-tree:alert-status", function (e) {

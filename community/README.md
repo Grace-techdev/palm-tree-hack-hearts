@@ -18,7 +18,7 @@ Open http://localhost:5192. No install and no network needed (plain HTML, CSS an
 
 ## 60-second demo path
 
-1. Open http://localhost:5192 on the laptop: the phone shows in a frame. Choose **Ghost Gum Lagoon** (the choice is remembered; "Change" goes back).
+1. Open http://localhost:5192 on the laptop: the phone shows in a frame. Choose **Ghost Gum Lagoon** (the choice is remembered; "Change" goes back), then "Yes, call me" on the one-time "Stay in the loop" step.
 2. **This month** (November 2025): "More than usual" for this community at this time of year, "Shared by Ghost Gum Lagoon Health Centre on 2 December 2025". Point at the 12-month strip (four months in a row) and the time-of-year card.
 3. Press the left arrow (or the round button) to step back through earlier months and watch the level change. Right arrow returns to the latest update.
 4. Tap the dark "Come in and get checked" button: **Look out for** shows skin sores and sore throat, then "come to Ghost Gum Lagoon Health Centre. The test takes about an hour and treatment can start the same day."
@@ -44,7 +44,11 @@ Other good examples: `#C001` Boab Hill (about usual), `#C055` Sandy Valley (smal
 
 ## Family alert call (`alerts/`)
 
-The "This month" screen has an opt-in switch: "Get a call if something serious happens in my community". When it is on and a clinic person sends an alert for that community, the phone shows a simulated incoming call from the clinic with a short spoken message. The call itself lives in `alerts/` (see `alerts/README.md`); this app only owns the switch.
+Parents sign up once and then get calls automatically. After choosing a community, a short "Stay in the loop" step asks for a mobile number (a fixed demo number, `0400 000 000`, never a real one) and consent ("Call me if something serious is happening in <community>"), with "Yes, call me" and "Not now". From then on the app listens in the background for its community, and "This month" shows a quiet line: "Calls on · 0400 000 000 · Change" (Change reopens the step, where calls can be turned off). When a clinic person sends an alert, the phone shows a simulated incoming call from the clinic with a short spoken message. The call itself lives in `alerts/` (see `alerts/README.md`); this app only owns the sign-up.
+
+In the demo the call rings the app; in production the same trigger dials the parent's phone through a telephony provider, so the app does not need to be open.
+
+Demo shortcut: `?demo` or a community link such as `#C050` lands already signed up, so during the pitch the parent does nothing and the phone just rings when the clinic presses the button. Browsers only allow the ringtone and vibration after one tap on the page, so tap the app once after opening it; the call screen appears either way.
 
 Demo run, one address for everything:
 
@@ -52,7 +56,7 @@ Demo run, one address for everything:
 node alerts/server/relay.mjs
 ```
 
-- Parents app on the phone (same wifi): `http://<laptop-ip>:5199/community/#C050`, then turn the switch on. The line under it says "Connected to the clinic."
+- Parents app on the phone (same wifi): `http://<laptop-ip>:5199/community/#C050`. It opens signed up: "Calls on · 0400 000 000", with "Connected to the clinic." under it. Tap the page once so the ringtone can play.
 - Clinic trigger on the laptop: `http://localhost:5199/alerts/demo/trigger.html`, choose Ghost Gum Lagoon and press "Call families".
 - The phone rings; Accept reads the message aloud, End call returns to the app.
 
@@ -61,7 +65,7 @@ The app on port 5192 works too while the relay is running: the module is loaded 
 How it is wired (no changes needed in `alerts/`):
 
 - `index.html` imports `./alerts-client/autowire.js` after `app.js`, with the relay on port 5199 as the fallback. `community/alerts-client/` is a plain copy of `alerts/client/family-alerts.js` and `autowire.js` (this app is served with `community/` as the web root); copy the two files again if `alerts/client/` changes.
-- Choice: `localStorage["palm-tree-alert-optin"]` holds the community id (for example `C050`) when on, and is removed when off or when the family changes community.
+- Choice: `localStorage["palm-tree-alert-optin"]` holds the community id (for example `C050`) when calls are on, and is removed when off or when the family changes community. `palm-tree-alert-phone` holds the demo number and `palm-tree-alert-asked` records that the sign-up step was answered.
 - Event: `window` gets a `palm-tree:alert-optin` event on load and on every change, with `detail = { optedIn, communityId, communityName, clinic }`.
 - API: `window.PalmTreeCommunity.current()` returns the same object, `.setOptIn(true|false)` changes it, `.mount()` returns `#alert-mount`, an empty layer covering the whole phone (above the tabs) where the incoming call is shown. The layer ignores clicks until something is put in it.
-- The module reports `palm-tree:alert-status` (`relay`, `tab-only`, `reconnecting`), shown as a short line under the switch.
+- The module reports `palm-tree:alert-status` (`relay`, `tab-only`, `reconnecting`), shown as a short line under "Calls on".
