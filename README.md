@@ -1,32 +1,70 @@
 # Palm Tree – Hack for Hearts
 
-*Project name: TBD.*
+**Project name: Strep A Pulse** *(working name)*
 
-TODO: one-line description of what we are building.
+A one-page view of Strep A testing, results and time to treatment for each community, with an AI-drafted update that a person checks and approves before it leaves the clinic.
 
 **Team:** Palm Tree
+
+**Code:** [`namashworks/`](namashworks/), with the full write-up in [`namashworks/README.md`](namashworks/README.md).
 
 ## Hand-in
 
 ### What it does
 
-TODO: one line.
+It turns the Strep A program data and the raw analyser feed into a dashboard that shows what changed, whether the data can be trusted, and what to check next. Every number in an AI-written update is checked against the data before a person can approve it.
 
 ### Who it is for and what they would do with it
 
-TODO
+For a **remote clinic manager**, or the health team at an **Aboriginal Community Controlled Health Organisation**:
+
+- **Overview:** pick their community, region or period and see tests, the share positive, days from a positive test to treatment, and the share treated the same day, with a plain-English read-out and "things to check" (such as positive tests with no treatment recorded).
+- **Did the analyser help?** See whether point-of-care testing sped up treatment, compared with communities still on lab testing, and how the modelled programs did.
+- **Can we trust the data?** See duplicate messages, communities going quiet, analysers that went silent, and register changes that are not changes in disease.
+- **Write-up:** produce a short update for a community health meeting. Claude drafts it from aggregate facts only, and the page checks every number.
+- **Live feed:** watch analyser results arrive and get an alert when an analyser goes silent for longer than chance would explain.
 
 ### Where a person says yes
 
-TODO: who checks or approves the output, and when.
+- **Overview read-out:** it starts as a *Draft*. The clinic manager reads it against the charts and approves it by name, per community and period.
+- **Write-up:** approval is **blocked** while any number is not in the data. Flagged wording (ranking, claims about cause, mentions of rheumatic fever, anything that looks like a person ID, clinical advice) must be ticked as reviewed. Only an approved write-up can be printed for the community.
+- **When:** before anything leaves the clinic, and again whenever the data is refreshed (approval is tied to the data extract).
+- **Live feed alerts** are prompts for a person to check the analyser or the clinic connection. Nothing acts on its own.
 
 ### How we used the data
 
-TODO: what we trusted, what we threw out, and what we would not claim.
+**Trusted:**
+- The visit, test and treatment tables. They join one to one.
+- The raw HL7 feed. We parsed it ourselves, and 6,200 of 6,200 results match the CSV (result, Ct value and device).
+
+**Rules we applied:**
+- A test's result is the repeat result if there was a repeat.
+- 30 tests never gave a valid analyser result. For those, we used lab culture.
+- We group by clinic **local** time: 12% of results change date in UTC.
+
+**Threw out or flagged:**
+- 39 resent duplicate HL7 messages, counted once.
+- Rates on fewer than 5 tests, which are hidden.
+- December 2025, which is a part month.
+- WA's 2015 ARF jump, which is notification starting, not disease.
+- Five registers that start in 2013 to 2016: their earlier zeros mean no register, not no ARF.
+- Seasonal dips, handled by comparing each month with the same month in other years.
+
+**What we found:**
+- Once the analyser arrived, positives were treated after **0.45 days instead of 3.23** (95% CI 2.7 to 2.9 days faster).
+- Same-day treatment rose from **35% to 71%**.
+- Communities still on lab testing barely changed over the same months (3.34 to 3.14 days).
+- Outreach injection nurses and the clinic recall upgrade each lifted injections given by about 9 to 10 percentage points.
+
+**Would not claim:**
+- **That the analyser reduced rheumatic fever.** There were 391 ARF episodes in the year before and 417 in the year after. Against the comparison group, that fits anything from a 28% fall to a 42% rise.
+- That any community is better or worse than another. Nothing is ranked: each community is compared only with its own past.
+- That a quiet spell means fewer infections. It may mean fewer visits, or data not arriving.
+- Nothing here is about an individual, and nothing diagnoses or triages anyone.
 
 ### Demo link
 
-TODO
+No hosted link yet. To run it locally, open `namashworks/docs/index.html` in a browser: it needs no server, no internet and no libraries. To host it, turn on GitHub Pages for this repo (Settings, Pages, deploy from `main`, root folder). The demo will then be at `https://grace-techdev.github.io/palm-tree-hack-hearts/namashworks/docs/`.
 
 ## Ground rules
 
@@ -42,6 +80,12 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python3 src/load_data.py
+
+# Strep A Pulse: rebuild the dashboard data (needs pandas and scipy)
+cd namashworks
+python3 pipeline/build_metrics.py
+python3 pipeline/build_silver.py
+python3 pipeline/build_gold.py
 ```
 
 ## About the dataset
