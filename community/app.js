@@ -87,11 +87,11 @@
     return s[start].month + " to " + s[end].month;
   }
 
-  function showToast(msg) {
+  function showToast(msg, ms) {
     toast.textContent = msg;
     toast.classList.add("show");
     clearTimeout(showToast.t);
-    showToast.t = setTimeout(function () { toast.classList.remove("show"); }, 2600);
+    showToast.t = setTimeout(function () { toast.classList.remove("show"); }, ms || 2600);
   }
 
   /* ---------- screens ---------- */
@@ -345,11 +345,11 @@
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(
-        function () { showToast("Copied. Paste it into a message to family."); },
-        function () { showToast(text); }
+        function () { showToast("Copied to send to family: " + text, 7000); },
+        function () { showToast(text, 7000); }
       );
     } else {
-      showToast(text);
+      showToast(text, 7000);
     }
   }
 
@@ -405,7 +405,14 @@
   });
 
   try { state.community = localStorage.getItem(KEY); } catch (err) { /* private mode */ }
-  if (location.hash.length > 1) { state.community = location.hash.slice(1); }
+  if (location.hash.length > 1) {
+    // Demo shortcut: /#C050 opens a community directly, then behaves like a saved choice.
+    state.community = location.hash.slice(1);
+    try {
+      if (community()) { localStorage.setItem(KEY, state.community); }
+      history.replaceState(null, "", location.pathname);
+    } catch (err) { /* private mode */ }
+  }
   window.addEventListener("pagehide", stopSpeaking);
   render();
 })();
