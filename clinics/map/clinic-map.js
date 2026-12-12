@@ -81,6 +81,7 @@
     '.cmap-range{position:absolute;left:0;right:0;bottom:12px;width:100%;margin:0;height:42px;opacity:0;cursor:pointer}',
     '.cmap-poct{flex:none;text-align:right;font-size:11.5px;color:#6B655C;min-width:118px}',
     '.cmap-poct b{display:block;font:700 19px/1.1 ui-rounded,system-ui,sans-serif;color:#1F6F6B;font-variant-numeric:tabular-nums}',
+    '.cmap--short .cmap-legend .note{display:none}',
     '@media (max-width:820px){.cmap-legend{display:none}.cmap-poct{display:none}.cmap-when{min-width:112px}.cmap-when b{font-size:15px}}'
   ].join('\n');
 
@@ -201,6 +202,14 @@
     var ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.ShadowMaterial({ opacity: 0.16 }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
 
+    var seaCanvas = document.createElement('canvas'); seaCanvas.width = seaCanvas.height = 256;
+    (function () {
+      var g = seaCanvas.getContext('2d'), gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    })();
+    var seaMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(seaCanvas), color: '#CFE5E1', transparent: true, opacity: 0.9, depthWrite: false });
+    var sea = new THREE.Mesh(new THREE.PlaneGeometry(96, 96), seaMat); sea.rotation.x = -Math.PI / 2; sea.position.set(-0.6, -0.05, 0.4); sea.renderOrder = -1; scene.add(sea);
     // Sea ripples: the mainland outline, scaled outwards
     var main = window.AUSTRALIA_LAND[0], cx = 0, cz = 0;
     main.forEach(function (p) { cx += px(p[0]); cz += pz(p[1]); }); cx /= main.length; cz /= main.length;
@@ -481,13 +490,14 @@
     themeBtn.addEventListener('click', function () { api.setTheme(theme === 'night' ? 'day' : 'night'); });
 
     function applyTheme() {
-      root.className = 'cmap cmap--' + theme;
+      root.className = 'cmap cmap--' + theme + (h && h < 600 ? ' cmap--short' : '');
       var night = theme === 'night';
       themeBtn.textContent = night ? 'Day view' : 'Night view';
       hemi.intensity = night ? 0.5 : 0.56; sun.intensity = night ? 0.62 : 0.58; sun.color.set(night ? '#FFE2BD' : '#FFF0DC');
       hemi.groundColor.set(night ? '#1F6F6B' : '#E8D4B8');
       landTop.color.set(night ? '#F2E2C8' : '#E7D8C0'); landSide.color.set(night ? '#D9724A' : TERRACOTTA);
       ground.material.opacity = night ? 0.34 : 0.24;
+      seaMat.color.set(night ? '#3FA39C' : '#CFE5E1'); seaMat.opacity = night ? 0.28 : 0.9;
       helpArcs.forEach(function (a) { a.glow.material.blending = night ? THREE.AdditiveBlending : THREE.NormalBlending; a.glow.material.opacity = night ? 0.95 : 0.55; });
       rippleMat.forEach(function (m, i) { m.color.set(night ? '#9FE0D9' : TEAL); m.opacity = (night ? 0.42 : 0.26) - i * (night ? 0.11 : 0.07); });
       coastMat.opacity = night ? 0.9 : 0.7;
@@ -500,6 +510,7 @@
       var cw = root.clientWidth, ch = root.clientHeight; if (!cw || !ch) return;
       if (cw === w && ch === h) return; w = cw; h = ch;
       renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+      root.classList.toggle('cmap--short', h < 600);
       if (!focusRegionId) { var o = overviewView(); goal.dist = o.dist; }
       drawSpark();
     }
@@ -541,7 +552,7 @@
           var k = o.k, lx = left ? minX - reach - k.labelW : maxX + reach;
           lx = clamp(lx, 10, w - k.labelW - 10);
           var ly = Math.max(o.p.y - k.labelH / 2 - 14, lastBottom + 8); ly = clamp(ly, 64, h - k.labelH - (showControls ? 100 : 10));
-          if (legend.parentNode && lx + k.labelW > w - legend.offsetWidth - 28 && ly < legend.offsetHeight + 24) ly = Math.max(ly, legend.offsetHeight + 30);
+          if (legend.parentNode && lx + k.labelW > w - legend.offsetWidth - 28 && ly < legend.offsetHeight + 24) lx = Math.max(10, w - legend.offsetWidth - 30 - k.labelW);
           lastBottom = ly + k.labelH;
           placed.push({ x: lx, y: ly, w: k.labelW, h: k.labelH });
           k.label.style.transform = 'translate(' + Math.round(lx) + 'px,' + Math.round(ly) + 'px)';
