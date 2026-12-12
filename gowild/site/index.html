@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hours, Not Days · Strep A testing read-out (synthetic data)</title>
-<link rel="stylesheet" href="tokens.css?v=9">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="tokens.css?v=10">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
@@ -27,7 +27,7 @@
     <a href="#story">Your clinic</a>
     <a href="#readout">Read-out</a>
   </nav>
-  <a class="trust-chip" id="trustChip" href="#readout" title="Data check status for the selected community and period"><span class="capsule"><i></i><i></i></span><span id="trustChipText">Data not yet checked</span></a>
+  <a class="trust-chip" id="trustChip" href="#readout" title="Whether this month's signals and actions have been reviewed in Double Check"><span class="capsule"><i></i><i></i></span><span id="trustChipText">Signals not yet reviewed</span></a>
   <div class="scope-chip" id="scopeChip">Whole program</div>
 </header>
 
@@ -157,7 +157,7 @@
       <p class="kicker">Plain-English read-out</p>
       <h2 class="section-title">Nothing leaves the clinic until a person says yes.</h2>
       <ol class="steps" id="steps">
-        <li data-step="1"><b>Data checked in Double Check</b><span id="trustStepText">The clinic manager or data lead confirms this period's data checks first.</span></li>
+        <li data-step="1"><b>Actions reviewed in Double Check</b><span id="trustStepText">The clinic manager or data lead reviews this month's signals and actions first.</span></li>
         <li data-step="2"><b>Drafted from the data</b><span>Written from a template. Every number is read from the data file, not typed.</span></li>
         <li data-step="3"><b>Numbers traced</b><span id="checkText">Each number is traced back to its source field.</span></li>
         <li data-step="4"><b>Approved by the clinic manager</b><span>A named person reads it against the charts and approves it for this community and period.</span></li>
@@ -180,15 +180,15 @@
       <label class="show-src"><input type="checkbox" id="showSrc"> Show where each number comes from</label>
       <footer class="memo-foot">
         <div class="trust" id="trustOff">
-          <p><span class="capsule"><i></i><i></i></span><b>Data not yet checked for this period.</b> Confirm the data checks in Double Check before this read-out can be approved.</p>
+          <p><span class="capsule"><i></i><i></i></span><b>This month's signals not yet reviewed.</b> Review this month's actions in Double Check (each one verified as real, not a data artefact) before this read-out can be approved.</p>
           <div class="trust-row">
-            <a class="btn primary" id="checkLink" href="http://localhost:5187/">Check this month's data</a>
-            <button type="button" class="linkish" id="demoTrust">Demo: mark data as checked (T)</button>
+            <a class="btn primary" id="checkLink" href="http://localhost:5187/">Review this month's actions</a>
+            <button type="button" class="linkish" id="demoTrust">Demo: mark actions as reviewed (T)</button>
           </div>
         </div>
         <div class="trust on" id="trustOn" hidden>
-          <p><span class="capsule on"><i></i><i></i></span><b id="trustOnText">Data checked</b></p>
-          <button type="button" class="linkish" id="undoTrust">Undo data check</button>
+          <p><span class="capsule on"><i></i><i></i></span><b id="trustOnText">Actions reviewed</b></p>
+          <button type="button" class="linkish" id="undoTrust">Undo review</button>
         </div>
         <div class="approve" id="approveBox">
           <label>Approved by <input type="text" id="approver" placeholder="Name" autocomplete="off"></label>
@@ -242,8 +242,8 @@
 <div class="tip" id="tip" hidden></div>
 <div class="chk-pop" id="chkPop" role="dialog" aria-label="Checks behind this number" hidden></div>
 
-<script src="data.js?v=9"></script>
-<script src="australia.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="data.js?v=10"></script>
+<script src="australia.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

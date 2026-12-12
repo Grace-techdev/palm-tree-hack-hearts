@@ -708,7 +708,7 @@
     renderApproval(ok === checks.length);
   }
 
-  // ---------- data check (Double Check) gate ---------------------------------
+  // ---------- actions review (Double Check: signal -> double check -> act) gate ---------------------------------
   // URL contract, both ways:
   //   out:  http://localhost:5187/?scope=C001&period=2025-09_2025-11&return=<this page>
   //   back: <this page>?scope=C001&period=2025-09_2025-11&trust=confirmed&trustBy=<name>&trustDate=<YYYY-MM-DD>
@@ -724,12 +724,12 @@
   }
   function clearTrust() {
     localStorage.removeItem(trustKey());
-    localStorage.removeItem(approvalKey()); // an approval rests on the data check
+    localStorage.removeItem(approvalKey()); // an approval rests on the actions review
     renderAll();
   }
   function demoTrust() {
     if (getTrust()) return clearTrust();
-    setTrust({ by: "Demo data lead", date: new Date().toISOString().slice(0, 10), demo: true });
+    setTrust({ by: "Demo clinic manager", date: new Date().toISOString().slice(0, 10), demo: true });
   }
   function windowForPeriod(p) {
     if (!p) return null;
@@ -739,7 +739,7 @@
     return null;
   }
   function trustText(t) {
-    return "Data checked by " + t.by + " on " + t.date + (t.demo ? " (demo switch)" : "");
+    return "Actions reviewed by " + t.by + " on " + t.date + (t.demo ? " (demo switch)" : "");
   }
   function renderTrust() {
     const t = getTrust();
@@ -749,9 +749,9 @@
     $("trustOn").hidden = !t;
     $("trustChip").classList.toggle("on", !!t);
     $("trustChip").querySelector(".capsule").classList.toggle("on", !!t);
-    $("trustChipText").textContent = t ? "Data checked" : "Data not yet checked";
+    $("trustChipText").textContent = t ? "Actions reviewed" : "Signals not yet reviewed";
     if (t) $("trustOnText").textContent = trustText(t) + ".";
-    $("trustStepText").textContent = t ? trustText(t) + "." : "Not yet: confirm this period's data checks in Double Check first.";
+    $("trustStepText").textContent = t ? trustText(t) + "." : "Not yet: review this month's signals and actions in Double Check first.";
     document.querySelectorAll(".chk .capsule").forEach((c) => c.classList.toggle("on", !!t));
     return t;
   }
@@ -824,7 +824,7 @@
     pop.innerHTML = "<h5>" + title + ": checked twice</h5><p class='sub'>" + escapeHtml(scopeName(sc)) + ", " + monthLabel(w.from) + " to " + monthLabel(w.to) + ". Counts under 5 show as &lt;5.</p>" +
       "<ul>" + items.map((i) => "<li>" + i + "</li>").join("") + "</ul>" +
       "<div class='person" + (t ? " on" : "") + "'><span class='capsule" + (t ? " on" : "") + "'><i></i><i></i></span>" +
-      (t ? escapeHtml(trustText(t)) : "Automatic checks done. A person has not yet confirmed them in Double Check.") + "</div>";
+      (t ? escapeHtml(trustText(t)) : "Data fixes done automatically. This month's actions are not yet reviewed in Double Check.") + "</div>";
     pop.hidden = false;
     const r = btn.getBoundingClientRect();
     pop.style.left = Math.min(r.left, window.innerWidth - 360) + window.scrollX + "px";

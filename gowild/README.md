@@ -4,7 +4,7 @@
 
 > **Synthetic data.** Every record is from the Hack for Hearts synthetic dataset (Interfuze, CC BY-NC 4.0). No real people, clinics or communities. The page says so on every screen.
 
-It works as one product with **Double Check** (`doublecheck/` on branch `grace/double-check`), which checks every analyser result twice before anyone reads the numbers. The monthly order for the clinic manager or ACCHO data lead is: **check the data in Double Check → read this dashboard → approve the read-out → share.**
+It works as one product with **Double Check** (`doublecheck/` on branch `grace/double-check`), which turns the month into **signal → double check → act**: it gives the manager this month's actions (for example a treatment gap, testing gone quiet against the clinic's own usual, analyser trouble), each verified as real rather than a data artefact, while the data fixes (resent HL7, duplicates, UTC dates, invalid runs) happen automatically. The monthly order for the clinic manager or ACCHO data lead is: **review this month's actions in Double Check → read this dashboard → approve the read-out → share.**
 
 ![Hero: the clock](docs/screenshot-hero.png)
 
@@ -34,11 +34,11 @@ python3 gowild/build_data.py
    - Tests and share positive over time, by month or quarter, with the analyser's arrival marked, the July–September dip shaded and December 2025 marked partial.
    - When treatment was given after a positive result (same day, 1–2 days, 3+ days), over time.
    - Before and after the analyser, each community against its own months before it arrived (pooled for the program and regions, never compared with each other).
-4. **Plain-English read-out with an approval step.** The approval is locked until the data for this community and period has been checked in Double Check ("Data not yet checked for this period", with a **Check this month's data** button). A template writes a short read-out for the community health meeting. It starts as a **Draft**. Every number in it is read from the data file, and ticking "Show where each number comes from" shows the field it came from. A named clinic manager (or ACCHO health team lead) ticks that they have read it against the charts and approves it. Only then do Print and Copy unlock. Approval is tied to this community, this period and this data extract, and is kept only on this device.
+4. **Plain-English read-out with an approval step.** The approval is locked until this month's signals for this community and period have been reviewed in Double Check ("This month's signals not yet reviewed", with a **Review this month's actions** button). A template writes a short read-out for the community health meeting. It starts as a **Draft**. Every number in it is read from the data file, and ticking "Show where each number comes from" shows the field it came from. A named clinic manager (or ACCHO health team lead) ticks that they have read it against the charts and approves it. Only then do Print and Copy unlock. Approval is tied to this community, this period and this data extract, and is kept only on this device.
 
-Each headline number has a small two-half **checked badge**. Click it to see what the number went through, with real counts for the selected community and period (resent HL7 messages merged, same-day duplicate visits removed, repeat results used, tests with no valid result left out, analyser vs lab culture agreement, UTC vs clinic local date). The left half is the automatic checks; the right half turns the same colour once a person has confirmed the data in Double Check.
+Each headline number has a small two-half **checked badge**. Click it to see what the number went through, with real counts for the selected community and period (resent HL7 messages merged, same-day duplicate visits removed, repeat results used, tests with no valid result left out, analyser vs lab culture agreement, UTC vs clinic local date). The left half is the automatic data fixes; the right half turns the same colour once a person has reviewed this month's actions in Double Check.
 
-**Demo keys:** `T` marks the data as checked (or unchecks it), so the demo never depends on Double Check running. `1` to `4` jump to the four sections, `P` plays the rollout, `R` replays the clock. `?scope=C001` opens a community straight away; `?still=1` turns the motion off.
+**Demo keys:** `T` marks this month's actions as reviewed (or undoes it), so the demo never depends on Double Check running. `1` to `4` jump to the four sections, `P` plays the rollout, `R` replays the clock. `?scope=C001` opens a community straight away; `?still=1` turns the motion off.
 
 | The rollout map | A community against its own history |
 |---|---|
@@ -48,7 +48,7 @@ Each headline number has a small two-half **checked badge**. Click it to see wha
 
 ## Linking with Double Check (URL contract)
 
-**Out, to Double Check.** "Check this month's data" opens:
+**Out, to Double Check.** "Review this month's actions" opens:
 
 ```
 http://localhost:5187/?scope=<scope>&period=<from>_<to>&return=<this page's address>
@@ -58,7 +58,7 @@ http://localhost:5187/?scope=<scope>&period=<from>_<to>&return=<this page's addr
 - `period`: first and last month of the read-out period, `YYYY-MM_YYYY-MM`. Today that is `2025-09_2025-11` (Sep–Nov 2025) or `2024-12_2025-11` (Dec 2024–Nov 2025).
 - `return`: where to send the user back, for example `http://localhost:8796/`.
 
-**Back, from Double Check.** After a person confirms the checks, link to:
+**Back, from Double Check.** After a person has reviewed the actions, link to:
 
 ```
 <return>?scope=<scope>&period=<from>_<to>&trust=confirmed&trustBy=<name>&trustDate=<YYYY-MM-DD>
@@ -66,7 +66,7 @@ http://localhost:5187/?scope=<scope>&period=<from>_<to>&return=<this page's addr
 
 for example `http://localhost:8796/?scope=C001&period=2025-09_2025-11&trust=confirmed&trustBy=Sam%20Lee&trustDate=2025-12-12`.
 
-The dashboard then shows "Data checked by <name> on <date>" for that scope and period and unlocks the approval. A single month (`period=2025-11`) is also accepted and applies to the read-out period that contains it. The name is trimmed to 60 characters of letters, digits and basic punctuation; the trust parameters are removed from the address bar once read. The data check is stored on this device per scope and period, and undoing it also withdraws that read-out's approval.
+The dashboard then shows "Actions reviewed by <name> on <date>" for that scope and period and unlocks the approval. A single month (`period=2025-11`) is also accepted and applies to the read-out period that contains it. The name is trimmed to 60 characters of letters, digits and basic punctuation; the trust parameters are removed from the address bar once read. The review is stored on this device per scope and period, and undoing it also withdraws that read-out's approval.
 
 ## Shared look
 
@@ -87,7 +87,7 @@ One difference we keep on purpose: **5,921 analyser tests here, 5,922 in Double 
 | Australia outline | Hand-simplified backdrop in `site/australia.js`, not an accurate coastline |
 | Read-out wording | A fixed template in `site/app.js`. No AI model is called. Numbers are slotted in from `site/data.js` |
 | Approval name and time | Typed by the user in the browser and stored in `localStorage` only |
-| "Data checked by" name and date | From Double Check's return link (or the demo switch), stored in `localStorage` only |
+| "Actions reviewed by" name and date | From Double Check's return link (or the demo switch), stored in `localStorage` only |
 | Check counts behind the badges | Counted by `build_data.py` per scope and period, from the cleaned tables and the raw HL7 file; under 5 shown as "<5" |
 
 ## Data rules applied
