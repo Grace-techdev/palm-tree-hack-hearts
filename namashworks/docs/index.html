@@ -35,12 +35,21 @@ header { display: flex; justify-content: space-between; align-items: flex-end; g
 h1 { font-size: 22px; margin: 0; }
 h2 { font-size: 15px; margin: 0 0 2px; }
 .sub { color: var(--text-secondary); font-size: 13px; margin: 2px 0 0; }
-.synthetic { font-size: 12px; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; background: var(--surface-1); }
+.synthetic { font-size: 13px; font-weight: 600; color: #6b4a00; border: 1px solid #f0d58a; border-radius: 999px; padding: 4px 12px; background: #fff4d6; }
 .filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin: 18px 0 14px; }
 .filters label { display: flex; flex-direction: column; font-size: 12px; color: var(--text-secondary); gap: 4px; }
 select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); min-width: 220px; }
 .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
-.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.headline { border-left: 4px solid var(--series-1); margin-bottom: 12px; display: grid; grid-template-columns: 1fr auto; gap: 12px 20px; align-items: center; }
+.headline .kicker { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary); }
+.headline .hl { font-size: 20px; line-height: 1.35; margin: 4px 0 6px; }
+.headline .hl b { color: var(--series-1); }
+.headline p.sub { font-size: 14px; margin: 0; }
+.tabs .lvl { display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; border-radius: 4px; padding: 1px 5px; margin-left: 6px; vertical-align: 2px; background: var(--grid); color: var(--text-secondary); }
+.nextbar { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 16px; font-size: 13px; color: var(--text-secondary); }
+.nextbar button { font-size: 14px; padding: 9px 16px; }
+.whoapproves { font-size: 13px; background: var(--accent-wash); border-radius: 8px; padding: 8px 10px; margin: 0 0 10px; }
 .tile .label { font-size: 13px; color: var(--text-secondary); }
 .tile .value { font-size: 30px; font-weight: 600; margin: 2px 0; }
 .tile .delta { font-size: 12px; color: var(--text-secondary); }
@@ -49,7 +58,7 @@ select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid 
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); margin: 4px 0 2px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
-.note { font-size: 12px; color: var(--text-secondary); margin: 6px 0 0; }
+.note { font-size: 13px; color: var(--text-secondary); margin: 6px 0 0; }
 .readout p { margin: 0 0 10px; }
 .readout ul { margin: 0 0 10px; padding-left: 18px; }
 .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 10px; }
@@ -71,7 +80,7 @@ details.table summary { cursor: pointer; font-size: 13px; color: var(--text-seco
 table { border-collapse: collapse; font-size: 12px; width: 100%; margin-top: 8px; font-variant-numeric: tabular-nums; }
 th, td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--grid); }
 th:first-child, td:first-child { text-align: left; }
-.axis text { fill: var(--text-secondary); font-size: 11px; }
+.axis text { fill: var(--text-secondary); font-size: 12px; }
 .tabs { display: flex; gap: 4px; margin-top: 16px; border-bottom: 1px solid var(--grid); }
 .tabs button { background: none; color: var(--text-secondary); border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 12px; font-weight: 600; }
 .tabs button[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--series-1); }
@@ -95,7 +104,7 @@ button.link { background: none; color: var(--series-1); border: none; padding: 0
 tr.sel td { background: var(--accent-wash); }
 .scroll { max-height: 560px; overflow: auto; }
 @media (max-width: 860px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
-@media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, 1fr); } .layout { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .layout { grid-template-columns: 1fr; } .headline { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -110,11 +119,11 @@ tr.sel td { background: var(--accent-wash); }
   </header>
 
   <nav class="tabs" role="tablist" aria-label="Views">
-    <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
-    <button role="tab" data-tab="impact" aria-selected="false">Did the analyser help?</button>
-    <button role="tab" data-tab="trust" aria-selected="false">Can we trust the data?</button>
-    <button role="tab" data-tab="report" aria-selected="false">Write-up</button>
-    <button role="tab" data-tab="live" aria-selected="false">Live feed</button>
+    <button role="tab" data-tab="overview" aria-selected="true">1. Overview<span class="lvl">Bronze</span></button>
+    <button role="tab" data-tab="impact" aria-selected="false">2. Did the analyser help?<span class="lvl">Silver</span></button>
+    <button role="tab" data-tab="trust" aria-selected="false">3. Can we trust the data?<span class="lvl">Silver</span></button>
+    <button role="tab" data-tab="report" aria-selected="false">4. Write-up<span class="lvl">Gold</span></button>
+    <button role="tab" data-tab="live" aria-selected="false">5. Live feed<span class="lvl">Gold</span></button>
   </nav>
 
   <div class="filters">
@@ -128,9 +137,18 @@ tr.sel td { background: var(--accent-wash); }
   <div id="tab-live" class="tabpanel" hidden></div>
 
   <div id="tab-overview" class="tabpanel">
+  <section class="card headline" aria-label="Headline finding">
+    <div>
+      <div class="kicker">Headline finding, across the program</div>
+      <p class="hl" id="hl-main"></p>
+      <p class="sub" id="hl-sub"></p>
+    </div>
+    <button id="hl-go">See the evidence &rarr;</button>
+  </section>
   <section class="tiles" aria-label="Key figures">
     <div class="card tile"><div class="label">Strep A tests</div><div class="value" id="t-tests"></div><div class="delta" id="d-tests"></div></div>
     <div class="card tile"><div class="label">Tests positive</div><div class="value" id="t-pos"></div><div class="delta" id="d-pos"></div></div>
+    <div class="card tile"><div class="label">Time from swab to result (average)</div><div class="value" id="t-tat"></div><div class="delta" id="d-tat"></div></div>
     <div class="card tile"><div class="label">Days from positive test to treatment (average)</div><div class="value" id="t-days"></div><div class="delta" id="d-days"></div></div>
     <div class="card tile"><div class="label">Positives treated the same day</div><div class="value" id="t-same"></div><div class="delta" id="d-same"></div></div>
   </section>
@@ -157,6 +175,7 @@ tr.sel td { background: var(--accent-wash); }
     <div>
       <section class="card readout" aria-live="polite">
         <div class="head"><h2>Read-out</h2><span id="status" class="pill draft"></span></div>
+        <p class="whoapproves"><b>Who says yes:</b> the clinic manager checks this read-out against the charts and approves it by name. Sharing beyond the clinic is the community's decision.</p>
         <div id="readout"></div>
         <div class="approve-row" id="approve-row"></div>
       </section>
@@ -168,6 +187,10 @@ tr.sel td { background: var(--accent-wash); }
           <li>Rates are hidden when a month has fewer than <span id="minn"></span> tests (or positives), because a few tests can swing them a lot.</li>
           <li>This page compares each area with its own past. It does not rank communities.</li>
           <li>Treatment time counts only positive tests with a treatment recorded. Positives with no treatment recorded are listed separately.</li>
+          <li><b>Time to result and time to treatment are different steps.</b> The analyser result takes under 1.5 hours, but treatment can still wait a day or two. Many lab positives were treated on symptoms before the culture came back, so the lab treatment time is not simply a wait for the result.</li>
+          <li>The later visit of 8 same-day duplicate visits is left out of every count.</li>
+          <li>For a single community, counts of 1 to 4 are shown as &ldquo;fewer than <span class="minn2"></span>&rdquo; so no one can be recognised.</li>
+          <li>All 17 data checks and what we decided: <a href="https://github.com/Grace-techdev/palm-tree-hack-hearts/blob/main/docs/data-quality.md" target="_blank" rel="noopener">docs/data-quality.md</a>.</li>
         </ul>
       </section>
     </div>
@@ -178,6 +201,7 @@ tr.sel td { background: var(--accent-wash); }
     <div id="table"></div>
   </details>
   </div>
+  <div class="nextbar" id="nextbar"></div>
   <p class="note">Data: Hack for Hearts synthetic dataset, Interfuze (CC BY-NC 4.0). Every record is made up. Not for clinical or policy use.</p>
 </div>
 <div class="tooltip" id="tip" role="status"></div>
@@ -221,6 +245,7 @@ function el(tag, attrs = {}, text) { const e = document.createElement(tag); for 
   if (q.get("period")) p.value = q.get("period");
   s.onchange = p.onchange = render;
   $("minn").textContent = MIN_N;
+  document.querySelectorAll(".minn2").forEach(e => { e.textContent = MIN_N; });
 })();
 
 function periodIdx(p) {
@@ -242,7 +267,17 @@ function stats(area, idx) {
   r.avgDays = r.treated >= MIN_N ? r.days / r.treated : null;
   r.sameRate = r.treated >= MIN_N ? 100 * r.same / r.treated : null;
   r.poctShare = r.tests ? 100 * r.poct / r.tests : null;
+  // time to result (swab to result) is a separate step from time to treatment
+  r.tatPoctMin = s("poct_tat_n") >= MIN_N ? s("poct_tat_min") / s("poct_tat_n") : null;
+  r.tatLabDays = s("lab_tat_n") >= MIN_N ? s("lab_tat_h") / s("lab_tat_n") / 24 : null;
+  r.poctLatePct = r.pos_poct >= MIN_N ? 100 * (r.pos_poct - s("pos_poct_same_day")) / r.pos_poct : null;
+  r.labBeforePct = r.pos_lab >= MIN_N ? 100 * s("pos_lab_before_result") / r.pos_lab : null;
+  r.fuDone = s("fu_done"); r.fuContra = s("fu_done_contra");
   return r;
+}
+// Small cells: for a single community, counts of 1 to 4 are not shown (they can identify people).
+function cnt(area, n) { return area.kind === "community" && n > 0 && n < MIN_N ? `fewer than ${MIN_N}` : fmtInt(n); }
+function cntShort(area, n) { return area.kind === "community" && n > 0 && n < MIN_N ? `<${MIN_N}` : fmtInt(n);
 }
 
 // ---------- read-out (plain English, built only from the numbers above) ----------
@@ -270,7 +305,10 @@ function readout(area, p, idx, cur, prev) {
     P(t);
   } else P(`There are too few tests to give a reliable share positive (fewer than ${MIN_N}).`);
   if (cur.pos_poct >= MIN_N && cur.pos_lab >= MIN_N)
-    P(`Positives found by the point-of-care analyser were treated after ${(cur.days_poct / cur.pos_poct).toFixed(1)} days on average, compared with ${(cur.days_lab / cur.pos_lab).toFixed(1)} days when the swab went to the lab.`);
+    P(`Positives found by the point-of-care analyser were treated after ${(cur.days_poct / cur.pos_poct).toFixed(1)} days on average, compared with ${(cur.days_lab / cur.pos_lab).toFixed(1)} days when the swab went to the lab.` +
+      (cur.labBeforePct != null ? ` Read the lab figure with care: ${Math.round(cur.labBeforePct)}% of lab positives were treated on symptoms before the culture result could have been back.` : ""));
+  if (cur.tatPoctMin != null && cur.poctLatePct != null && cur.poctLatePct >= 1)
+    P(`The analyser gives a result in about ${Math.round(cur.tatPoctMin)} minutes, yet ${Math.round(cur.poctLatePct)}% of its positives were treated a day or more later. The remaining wait is in the treatment step, not the test.`);
   if (area.kind === "community") {
     P(area.poct_start ? `The point-of-care analyser started here on ${longDate(area.poct_start)}.` : `This community does not have the point-of-care analyser yet; all tests go to the lab.`);
   }
@@ -283,8 +321,9 @@ function readout(area, p, idx, cur, prev) {
     if (parts.length) P(`Compared with the same months a year earlier, ${parts.join(" and ")}.`);
   }
   const acts = [];
-  if (cur.untreated) acts.push(`${fmtInt(cur.untreated)} positive test${cur.untreated > 1 ? "s have" : " has"} no treatment recorded. Check whether treatment was given and not entered, or whether follow-up is still needed.`);
+  if (cur.untreated) acts.push(`${cnt(area, cur.untreated)} positive test${cur.untreated > 1 ? "s have" : " has"} no treatment recorded. Check whether treatment was given and not entered, or whether follow-up is still needed.`);
   if (idx.includes(MONTHS.length - 1) && M.last_month_partial) acts.push(`${monthName(MONTHS.at(-1))} is a part month: data runs to ${longDate(M.data_through)}.`);
+  if (cur.fuContra) acts.push(`Follow-up is recorded as done for ${cnt(area, cur.fuDone)} tests, but ${cnt(area, cur.fuContra)} of these have a comment saying the person moved or could not be found. Counting only clear records, ${cnt(area, cur.fuDone - cur.fuContra)} were followed up.`);
   const thin = idx.filter(i => area.m.tests[i] < MIN_N).length;
   if (thin) acts.push(`${thin} of the ${idx.length} months had fewer than ${MIN_N} tests, so their rates are not charted.`);
   if (acts.length) { box.append(el("p", {}, "Things to check:")); const ul = el("ul"); acts.forEach(a => ul.append(el("li", {}, a))); box.append(ul); }
@@ -308,7 +347,7 @@ function renderApproval(areaId, p) {
     const b = el("button", {}, "I have checked this: approve");
     b.onclick = () => { const by = inp.value.trim(); if (!by) { inp.focus(); return; } localStorage.setItem(approvalKey(areaId, p), JSON.stringify({ by, at: Date.now() })); renderApproval(areaId, p); };
     row.append(inp, b);
-    row.append(el("span", { class: "note" }, "A clinic manager checks the read-out against the charts before it leaves the clinic."));
+    row.append(el("span", { class: "note" }, "Nothing leaves the clinic until a named person approves it."));
   }
 }
 
@@ -374,7 +413,7 @@ function stackedColumns(container, area, idx, refs) {
     if (a[j] > 0) g.append(segPath(cx - w / 2, yA, w, y0 - yA, top === "poct" ? r : 0, "var(--series-1)"));
     if (b[j] > 0) { const gap = a[j] > 0 ? 2 : 0; g.append(segPath(cx - w / 2, yB, w, Math.max(0, yA - yB - gap), r, "var(--series-2)")); }
     g.append(S("rect", { x: cx - f.band / 2, y: f.T, width: f.band, height: f.ph, fill: "transparent" }));
-    const tipRows = () => [["var(--series-1)", "point-of-care", fmtInt(a[j])], ["var(--series-2)", "lab culture", fmtInt(b[j])], [null, "total", fmtInt(a[j] + b[j])]];
+    const tipRows = () => [["var(--series-1)", "point-of-care", cntShort(area, a[j])], ["var(--series-2)", "lab culture", cntShort(area, b[j])], [null, "total", cntShort(area, a[j] + b[j])]];
     g.addEventListener("pointermove", e => showTip(e, monthName(MONTHS[i]), tipRows()));
     g.addEventListener("pointerleave", hideTip);
     g.addEventListener("focus", () => { const bb = g.getBoundingClientRect(); showTip({ clientX: bb.right, clientY: bb.top }, monthName(MONTHS[i]), tipRows()); });
@@ -422,7 +461,7 @@ function lineChart(container, idx, values, ns, opts) {
     const X = f.x(j); cross.setAttribute("x1", X); cross.setAttribute("x2", X); cross.setAttribute("visibility", "visible");
     const v = values[j];
     if (v != null) { dot.setAttribute("cx", X); dot.setAttribute("cy", f.y(v)); dot.setAttribute("visibility", "visible"); } else dot.setAttribute("visibility", "hidden");
-    showTip(e, monthName(MONTHS[idx[j]]), [["var(--series-1)", opts.label, v == null ? "not shown" : opts.fmt(v)], [null, opts.nLabel, fmtInt(ns[j])]]);
+    showTip(e, monthName(MONTHS[idx[j]]), [["var(--series-1)", opts.label, v == null ? "not shown" : opts.fmt(v)], [null, opts.nLabel, opts.area ? cntShort(opts.area, ns[j]) : fmtInt(ns[j])]]);
   };
   let cur = idx.length - 1;
   hit.addEventListener("pointermove", e => { const r = f.svg.getBoundingClientRect(); const sx = (e.clientX - r.left) * (f.W / r.width); cur = Math.floor((sx - f.L) / f.band); at(cur, e); });
@@ -437,9 +476,10 @@ function table(area, idx) {
   t.append(h);
   idx.forEach(i => {
     const m = k => area.m[k][i]; const r = el("tr");
-    [monthName(MONTHS[i]) + (i === MONTHS.length - 1 && M.last_month_partial ? " (part)" : ""), fmtInt(m("tests")), fmtInt(m("poct")), fmtInt(m("lab")), fmtInt(m("pos")),
-      m("valid") >= MIN_N ? Math.round(100 * m("pos") / m("valid")) + "%" : "–", fmtInt(m("pos_treated")),
-      m("pos_treated") >= MIN_N ? (m("pos_days") / m("pos_treated")).toFixed(1) : "–", m("pos_treated") >= MIN_N ? Math.round(100 * m("pos_same_day") / m("pos_treated")) + "%" : "–", fmtInt(m("pos_untreated"))]
+    const c = n => cntShort(area, n);
+    [monthName(MONTHS[i]) + (i === MONTHS.length - 1 && M.last_month_partial ? " (part)" : ""), c(m("tests")), c(m("poct")), c(m("lab")), c(m("pos")),
+      m("valid") >= MIN_N ? Math.round(100 * m("pos") / m("valid")) + "%" : "–", c(m("pos_treated")),
+      m("pos_treated") >= MIN_N ? (m("pos_days") / m("pos_treated")).toFixed(1) : "–", m("pos_treated") >= MIN_N ? Math.round(100 * m("pos_same_day") / m("pos_treated")) + "%" : "–", c(m("pos_untreated"))]
       .forEach(v => r.append(el("td", {}, v)));
     t.append(r);
   });
@@ -465,6 +505,8 @@ function render() {
 
   tile("t-tests", fmtInt(cur.tests), "d-tests", prev && prev.tests >= MIN_N ? change(cur.tests, prev.tests) : null);
   tile("t-pos", cur.posRate == null ? "–" : Math.round(cur.posRate) + "%", "d-pos", prev ? change(cur.posRate, prev.posRate, "%") : null);
+  $("t-tat").textContent = cur.tatPoctMin != null ? `${Math.round(cur.tatPoctMin)} min` : cur.tatLabDays != null ? `${cur.tatLabDays.toFixed(1)} days` : "–";
+  $("d-tat").textContent = cur.tatPoctMin != null ? (cur.tatLabDays != null ? `On the analyser. Lab culture: ${cur.tatLabDays.toFixed(1)} days` : "On the analyser") : cur.tatLabDays != null ? "Lab culture (no analyser results here)" : "";
   tile("t-days", cur.avgDays == null ? "–" : cur.avgDays.toFixed(1), "d-days", prev ? change(cur.avgDays, prev.avgDays, "days") : null);
   tile("t-same", cur.sameRate == null ? "–" : Math.round(cur.sameRate) + "%", "d-same", prev ? change(cur.sameRate, prev.sameRate, "%") : null);
 
@@ -473,16 +515,36 @@ function render() {
   const nT = area.kind === "community" ? "" : `The point-of-care analyser reached ${area.poct_starts.length} of ${area.n_communities} communities here, one at a time, between ${monthName(area.poct_starts[0]?.slice(0, 7) || MONTHS[0])} and ${monthName(area.poct_starts.at(-1)?.slice(0, 7) || MONTHS[0])}.`;
   $("n-tests").textContent = (area.kind !== "community" && !area.poct_starts.length) ? "No community here has the point-of-care analyser yet." : nT;
   const pos = idx.map(i => area.m.valid[i] >= MIN_N ? 100 * area.m.pos[i] / area.m.valid[i] : null);
-  lineChart($("c-pos"), idx, pos, idx.map(i => area.m.valid[i]), { yMax: 100, yFmt: v => Math.round(v) + "%", fmt: v => Math.round(v) + "%", label: "positive", nLabel: "tests with a result", refs });
+  lineChart($("c-pos"), idx, pos, idx.map(i => area.m.valid[i]), { yMax: 100, yFmt: v => Math.round(v) + "%", fmt: v => Math.round(v) + "%", label: "positive", nLabel: "tests with a result", refs, area });
   const days = idx.map(i => area.m.pos_treated[i] >= MIN_N ? area.m.pos_days[i] / area.m.pos_treated[i] : null);
-  lineChart($("c-days"), idx, days, idx.map(i => area.m.pos_treated[i]), { yFmt: v => (v % 1 ? v.toFixed(1) : String(v)), fmt: v => v.toFixed(1) + " days", label: "average", nLabel: "positives treated", refs });
+  lineChart($("c-days"), idx, days, idx.map(i => area.m.pos_treated[i]), { yFmt: v => (v % 1 ? v.toFixed(1) : String(v)), fmt: v => v.toFixed(1) + " days", label: "average", nLabel: "positives treated", refs, area });
   const hidden = idx.filter(i => area.m.valid[i] < MIN_N || area.m.pos_treated[i] < MIN_N).length;
   $("n-rates").textContent = (hidden ? `${hidden} month${hidden > 1 ? "s" : ""} not plotted (fewer than ${MIN_N} tests or treated positives). ` : "") +
     (M.last_month_partial && idx.includes(MONTHS.length - 1) ? `${monthName(MONTHS.at(-1))} is a part month (data to ${longDate(M.data_through)}).` : "");
 
+  headline(); nextbar();
   readout(area, p, idx, cur, prev);
   renderApproval(area.id, p);
   table(area, idx);
+}
+// ---------- headline finding (whole program, from the Silver before/after comparison) ----------
+function headline() {
+  const S = window.SILVER && window.SILVER.impact; if (!S || headline.done) return;
+  const all = stats(byId.ALL, MONTHS.map((_, i) => i));
+  $("hl-main").innerHTML = `Positive Strep A results are now treated in <b>${S.pooled_after.avg_days.toFixed(2)} days</b> on average, down from <b>${S.pooled_before.avg_days.toFixed(2)} days</b> before the analyser arrived. Communities still on lab testing barely moved (${S.ctrl_before.avg_days.toFixed(2)} to ${S.ctrl_after.avg_days.toFixed(2)}).`;
+  $("hl-sub").textContent = `The analyser result takes about ${Math.round(all.tatPoctMin)} minutes, so the remaining gap is the treatment step: ${Math.round(all.poctLatePct)}% of analyser positives were still treated a day or more later. We do not claim a change in rheumatic fever yet.`;
+  $("hl-go").onclick = () => { window.setTab("impact"); window.scrollTo(0, 0); };
+  headline.done = true;
+}
+// ---------- next step in the demo path: Bronze -> Silver -> Gold ----------
+const PATH = [["overview", "Overview"], ["impact", "Did the analyser help?"], ["trust", "Can we trust the data?"], ["report", "Write-up"], ["live", "Live feed"]];
+function nextbar() {
+  const bar = $("nextbar"); bar.replaceChildren();
+  const k = PATH.findIndex(x => x[0] === (window.TAB || "overview"));
+  if (k < 0 || k === PATH.length - 1) return;
+  const b = el("button", {}, `Next: ${PATH[k + 1][1]} \u2192`);
+  b.onclick = () => { window.setTab(PATH[k + 1][0]); window.scrollTo(0, 0); };
+  bar.append(el("span", {}, `Step ${k + 1} of ${PATH.length}`), b);
 }
 window.addEventListener("hashchange", () => {
   const q = new URLSearchParams(location.hash.slice(1));

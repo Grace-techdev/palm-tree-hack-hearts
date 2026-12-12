@@ -75,6 +75,16 @@
     add("Clinic visits", cur.visits, "count");
     if (cur.pos_poct >= MIN_N) add("Average days to treatment when the analyser found the positive", cur.days_poct / cur.pos_poct, "days", 1);
     if (cur.pos_lab >= MIN_N) add("Average days to treatment when the swab went to the lab", cur.days_lab / cur.pos_lab, "days", 1);
+    // time to result is a separate step from time to treatment
+    add("Average minutes from swab to analyser result", cur.tatPoctMin, "count");
+    add("Average days from swab to lab culture result", cur.tatLabDays, "days", 1);
+    add("Analyser positives treated a day or more after the test (%)", cur.poctLatePct, "pct");
+    add("Lab positives treated on symptoms before the culture result could have been back (%)", cur.labBeforePct, "pct");
+    if (cur.fuContra) {
+      add("Tests with follow-up recorded as done", cur.fuDone, "count");
+      add("Of those, comment says the person moved or could not be found", cur.fuContra, "count");
+      add("Tests followed up, counting only clear records", cur.fuDone - cur.fuContra, "count");
+    }
     if (prev) {
       add("Strep A tests in the same months a year earlier", prev.tests, "count");
       if (prev.tests) add("Change in tests on a year earlier (%)", Math.abs(100 * (cur.tests - prev.tests) / prev.tests), "pct");
@@ -87,6 +97,12 @@
     const thin = idx.filter(i => area.m.tests[i] < MIN_N).length;
     if (thin) { add("Months with too few tests to show a rate", thin, "count"); add("Fewest tests needed to show a rate", MIN_N, "count"); }
     if (area.kind !== "community") add("Communities included", area.n_communities, "count");
+    // Small cells: for a single community, people counts of 1 to 4 are not listed or shared.
+    if (area.kind === "community") {
+      const people = /tests|visits|positive|follow|comment/i;
+      for (let k = F.length - 1; k >= 0; k--) { const f = F[k]; if (f.kind === "count" && people.test(f.label) && !/months|minutes|fewest/i.test(f.label) && f.value > 0 && f.value < MIN_N) F.splice(k, 1); }
+      if (!F.some(f => f.label.startsWith("Fewest"))) add("Smallest count shown for a single community", MIN_N, "count");
+    }
     const pc = SV.impact.per_community.find(x => x.id === area.id);
     if (pc && pc.before.treated >= MIN_N && pc.after.treated >= MIN_N) {
       add("Average days to treatment before the analyser arrived (whole program)", pc.before.avg_days, "days", 1);
@@ -241,7 +257,7 @@ ${facts.ctx.map(c => `- ${c}`).join("\n")}`;
     pa.append(el("h1", {}, `Strep A testing update: ${name}`), el("div", { class: "meta" }, `${cap(periodText(p, facts.idx))}. Prepared with Strep A Pulse.`));
     const figs = el("div", { class: "figs" });
     const c = facts.cur;
-    [["Strep A tests", fmtInt(c.tests)], ["Tests positive", c.posRate == null ? "–" : Math.round(c.posRate) + "%"], ["Days to treatment (average)", c.avgDays == null ? "–" : c.avgDays.toFixed(1)], ["Treated the same day", c.sameRate == null ? "–" : Math.round(c.sameRate) + "%"]]
+    [["Strep A tests", cnt(area, c.tests)], ["Tests positive", c.posRate == null ? "–" : Math.round(c.posRate) + "%"], ["Days to treatment (average)", c.avgDays == null ? "–" : c.avgDays.toFixed(1)], ["Treated the same day", c.sameRate == null ? "–" : Math.round(c.sameRate) + "%"]]
       .forEach(([l, v]) => { const d = el("div"); d.append(el("b", {}, v), document.createTextNode(l)); figs.append(d); });
     pa.append(figs);
     approval.text.split(/\n{2,}/).forEach(par => pa.append(el("p", {}, par)));
