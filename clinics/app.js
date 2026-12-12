@@ -174,11 +174,13 @@
     const mine = c.id === state.me;
     const sharing = mine || shareOf(c.id).level;
     const asked = openRequests().find((r) => r.from === c.id && r.status === "open");
-    return `<article class="tile ${mine ? "mine" : ""}">
+    const arranged = openRequests().find((r) => r.from === c.id && r.status === "matched");
+    return `<article class="tile ${mine ? "mine" : ""} ${state.sel === c.id ? "sel" : ""}">
       <div class="tile-top"><h3>${esc(c.clinic)}</h3>${mine ? `<span class="you">Your clinic</span>` : ""}</div>
       <div class="row">${chip(c)}${sharing ? sparkline(c) : ""}</div>
       ${sharing ? stats(c) : `<p class="hint">This clinic has chosen not to share its trend with the region.</p>`}
       ${asked ? `<div class="flag">${icon("help")}<span>Asked for help: ${esc(asked.text)}</span></div>` : ""}
+      ${arranged ? `<div class="flag done">${icon("check")}<span>Help arranged with ${esc(byId[arranged.offers.find((o) => o.accepted).from].clinic)}</span></div>` : ""}
       <div class="tile-actions">
         ${sharing ? `<button class="btn small" data-act="detail" data-id="${c.id}">${icon("chart")}View trend</button>` : ""}
         ${mine ? `<button class="btn small primary" data-act="tab" data-tab="help">${icon("help")}Ask for help</button>` : asked ? `<button class="btn small primary" data-act="tab" data-tab="help">${icon("offer")}Offer help</button>` : ""}
@@ -186,10 +188,78 @@
     </article>`;
   }
 
+  const regionSub = (list) => `${list.length} clinics in the Strep A program, in name order. ${monthLabel(state.month)}${state.win === "3" ? " and the two months before" : ""}.`;
+  const stepperHtml = () => `<div class="stepper">
+          <button data-act="step" data-by="-1" ${state.month <= +state.win - 1 ? "disabled" : ""} aria-label="Earlier month">${icon("left")}</button>
+          <span class="month">${monthLabel(state.month)}</span>
+          <button data-act="step" data-by="1" ${state.month >= D.months.length - 1 ? "disabled" : ""} aria-label="Later month">${icon("right")}</button>
+        </div>`;
+
+  /* ---------- 3D map (clinics/map). The flat SVG map stays as the fallback. ---------- */
+  let map = null;
+  let mapFailed = !window.ClinicMap;
+  let mapSig = "";
+  let mapShownFor = "";
+  const mapHost = document.createElement("div");
+  mapHost.className = "map-host";
+  function syncMap() {
+    const slot = document.querySelector("[data-map-slot]");
+    if (!slot || mapFailed) { mapShownFor = ""; return; }
+    slot.appendChild(mapHost); // moving the node keeps the WebGL canvas alive
+    const sig = state.me + "|" + state.win + "|" + JSON.stringify(state.sharing);
+    try {
+      if (!map) {
+        map = window.ClinicMap.mount(mapHost, {
+          data: D, month: D.months[state.month], window: state.win, myClinicId: state.me, theme: "day", title: false,
+          canSeeCounts: (c) => c.id === state.me || shareOf(c.id).counts,
+          onSelect: (c) => { state.sel = c.id; refreshRegionParts(); },
+          onMonthChange: (ym) => {
+            const i = Math.max(D.months.indexOf(ym), +state.win - 1);
+            if (i === state.month) return;
+            state.month = i;
+            refreshRegionParts(); // not a full render: the map's own slider may be mid-drag
+          },
+        });
+        mapSig = sig;
+        mapShownFor = state.me;
+      } else {
+        if (sig !== mapSig) { map.setMyClinic(state.me).setWindow(state.win); mapSig = sig; }
+        map.setMonth(state.month);
+        if (mapShownFor !== state.me) { map.focusRegion(byId[state.me].region); mapShownFor = state.me; }
+      }
+    } catch (err) {
+      console.warn("3D map unavailable, using the flat map", err);
+      mapFailed = true;
+      map = null;
+      render();
+    }
+  }
+  function refreshRegionParts() {
+    const tiles = document.querySelector(".tiles");
+    if (!tiles || state.tab !== "region") return;
+    const list = neighbours();
+    tiles.innerHTML = list.map(tile).join("");
+    const sub = document.querySelector("[data-region-sub]");
+    if (sub) sub.textContent = regionSub(list);
+    const stepper = document.querySelector(".stepper");
+    if (stepper) stepper.outerHTML = stepperHtml();
+  }
+
   function regionView() {
     const list = neighbours();
     const region = regionOf(state.me);
-    return `<div class="head"><div><h1>${esc(region.name)}</h1><p>${list.length} clinics in the Strep A program, in name order. ${monthLabel(state.month)}${state.win === "3" ? " and the two months before" : ""}.</p></div></div>
+    const head = `<div class="head"><div><h1>${esc(region.name)}</h1><p data-region-sub>${regionSub(list)}</p></div></div>`;
+    const rules = `<li>"Usual" is the clinic's own count for the same time in the other years, so the July to September dip is allowed for.</li>
+          <li>Trends only. No patient records, no diagnoses.</li>
+          <li>Counts under ${D.suppress_below} show as "&lt;${D.suppress_below}".</li>
+          <li>Quieter does not mean less disease: it can be access, staffing or a data gap. Ask the clinic.</li>`;
+    if (!mapFailed) {
+      return `${head}
+      <div class="map-slot" data-map-slot></div>
+      <div class="tiles wide" style="grid-template-columns:repeat(${list.length}, minmax(0, 1fr))">${list.map(tile).join("")}</div>
+      <div class="panel notes"><ul class="rules">${rules}</ul></div>`;
+    }
+    return `${head}
     <div class="grid">
       <aside class="panel">
         <h2>Where the clinics are</h2>
@@ -199,12 +269,7 @@
           <span><i style="background:var(--usual)"></i>As usual</span>
           <span><i style="background:var(--quieter)"></i>Quieter than usual: at least 25% fewer visits</span>
         </div>
-        <ul class="rules">
-          <li>"Usual" is the clinic's own count for the same time in the other years, so the July to September dip is allowed for.</li>
-          <li>Trends only. No patient records, no diagnoses.</li>
-          <li>Counts under ${D.suppress_below} show as "&lt;${D.suppress_below}".</li>
-          <li>Quieter does not mean less disease: it can be access, staffing or a data gap. Ask the clinic.</li>
-        </ul>
+        <ul class="rules">${rules}</ul>
       </aside>
       <div class="tiles">${list.map(tile).join("")}</div>
     </div>`;
@@ -306,7 +371,6 @@
     let body;
     if (!state.me) body = picker();
     else {
-      const first = +state.win - 1;
       const open = openRequests().filter((r) => r.status === "open").length;
       const tab = (id, label, extra) => `<button class="${state.tab === id ? "on" : ""}" data-act="tab" data-tab="${id}">${label}${extra || ""}</button>`;
       body = `<nav class="controls">
@@ -316,16 +380,13 @@
           <button class="${state.win === "1" ? "on" : ""}" data-act="win" data-win="1">1 month</button>
           <button class="${state.win === "3" ? "on" : ""}" data-act="win" data-win="3">3 months</button>
         </div>
-        <div class="stepper">
-          <button data-act="step" data-by="-1" ${state.month <= first ? "disabled" : ""} aria-label="Earlier month">${icon("left")}</button>
-          <span class="month">${monthLabel(state.month)}</span>
-          <button data-act="step" data-by="1" ${state.month >= D.months.length - 1 ? "disabled" : ""} aria-label="Later month">${icon("right")}</button>
-        </div>
+        ${stepperHtml()}
       </nav>
       ${state.tab === "region" ? regionView() : state.tab === "detail" ? detailView() : state.tab === "help" ? helpView() : sharingView()}`;
     }
     app.innerHTML = `<div class="wrap">${top}${body}
       <footer class="foot"><span class="synthetic">Synthetic data</span><span>Hack for Hearts 2026 demo. Not real clinics or patients. Requests, offers and sharing settings are kept in this browser only.</span><span class="spacer"></span>${state.me ? `<button class="btn small ghost" data-act="reset">Reset demo</button>` : ""}</footer></div>`;
+    syncMap();
   }
 
   /* ---------- events ---------- */
@@ -333,6 +394,7 @@
     const el = e.target.closest("[data-act]");
     if (!el || el.tagName === "SELECT" || el.tagName === "INPUT") return;
     const a = el.dataset.act;
+    let arc = null;
     if (a === "pick") { state.me = el.dataset.id; state.tab = "region"; }
     else if (a === "tab") { state.tab = el.dataset.tab; if (state.tab === "detail" && !state.detail) state.detail = state.me; }
     else if (a === "detail") { state.detail = el.dataset.id; state.tab = "detail"; }
@@ -342,18 +404,20 @@
       const r = state.requests.find((q) => q.id === el.dataset.req);
       r.offers[+el.dataset.offer].accepted = true;
       r.status = "matched";
-    } else if (a === "withdraw") state.requests = state.requests.filter((q) => q.id !== el.dataset.req);
-    else if (a === "reset") { state.requests = []; state.sharing = {}; state.me = null; state.detail = null; state.tab = "region"; }
+      if (map && !mapFailed) { arc = [r.offers[+el.dataset.offer].from, r.from]; state.tab = "region"; } // show the help travelling on the map
+    } else if (a === "withdraw") { state.requests = state.requests.filter((q) => q.id !== el.dataset.req); if (map) map.clearHelpArcs(); }
+    else if (a === "reset") { state.requests = []; state.sharing = {}; state.me = null; state.detail = null; state.sel = null; state.tab = "region"; if (map) map.clearHelpArcs(); }
     else return;
     save();
     render();
+    if (arc && map) map.showHelpArc(arc[0], arc[1], { label: "Help on the way", arrivedLabel: "Help arranged" });
     if (a !== "step" && a !== "win") window.scrollTo(0, 0);
   });
 
   document.addEventListener("change", (e) => {
     const el = e.target;
     const a = el.dataset.act;
-    if (a === "switch") { state.me = el.value; state.detail = null; state.tab = "region"; }
+    if (a === "switch") { state.me = el.value; state.detail = null; state.sel = null; state.tab = "region"; }
     else if (a === "detail-select") state.detail = el.value;
     else if (a === "share") state.sharing[state.me] = Object.assign(shareOf(state.me), { [el.dataset.key]: el.checked });
     else return;

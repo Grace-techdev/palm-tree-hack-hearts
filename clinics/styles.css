@@ -113,11 +113,25 @@ select:focus, input:focus, textarea:focus, button:focus-visible { outline: 2px s
 .tile-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .flag { display: flex; gap: 8px; align-items: flex-start; background: var(--accent-tint); color: #8a3d1d; border-radius: 12px; padding: 9px 14px; font-size: 15px; font-weight: 600; }
 .flag .icon { margin-top: 3px; }
+.flag.done { background: var(--usual-tint); color: var(--usual-text); }
 .legend { display: flex; flex-direction: column; gap: 8px; font-size: 15px; color: var(--text); margin-top: 16px; }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 10px; }
 .rules { margin: 18px 0 0; padding: 16px 0 0 20px; color: var(--secondary); font-size: 14.5px; border-top: 1px solid var(--border); }
 .rules li { margin: 5px 0; }
 .map-label { font-family: var(--body); font-size: 13px; font-weight: 600; fill: var(--text); }
+
+/* 3D map (clinics/map) on the region view */
+.map-slot { margin-bottom: 24px; }
+.map-host { height: 470px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow); background: var(--sand); }
+.tiles.wide .tile { padding: 20px 22px; }
+.tiles.wide .tile.mine { padding: 19px 21px; }
+.tiles.wide .tile-top h3 { font-size: 21px; }
+.tiles.wide .row { flex-direction: column; align-items: flex-start; gap: 8px; }
+.tiles.wide .spark { width: 100%; flex: none; }
+.tiles.wide .stats { grid-template-columns: 1fr 1fr; row-gap: 12px; align-items: start; }
+.tile.sel { box-shadow: 0 0 0 3px var(--accent); }
+.notes { margin-top: 24px; padding: 6px 22px 14px; }
+.notes .rules { border-top: 0; margin: 0; columns: 2; column-gap: 40px; }
 
 /* detail */
 .detail-grid { display: grid; grid-template-columns: 1fr 360px; gap: 28px; align-items: start; }
