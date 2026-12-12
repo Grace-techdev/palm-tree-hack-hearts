@@ -1,0 +1,411 @@
+/* Our Community: a phone-first Strep A update for families.
+   All figures arrive already aggregated and worded from build_data.py;
+   this file only chooses words and draws the screens. */
+(function () {
+  "use strict";
+
+  var DATA = window.COMMUNITY_DATA;
+  var KEY = "palm-tree-community";
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July",
+    "August", "September", "October", "November", "December"];
+
+  var screen = document.getElementById("screen");
+  var tabs = document.getElementById("tabs");
+  var toast = document.getElementById("toast");
+
+  var state = {
+    community: null,
+    month: DATA.now,
+    tab: "month",
+    speaking: false
+  };
+
+  var LEVELS = {
+    more: {
+      word: "More than usual",
+      say: "More families than usual came to the clinic with skin sores or sore throats. Now is a good time to look at your kids' skin and ask about sore throats.",
+      short: "more than usual"
+    },
+    usual: {
+      word: "About usual",
+      say: "About the usual number of families came to the clinic with skin sores or sore throats. Keep looking at skin and asking about sore throats.",
+      short: "about usual"
+    },
+    less: {
+      word: "Less than usual",
+      say: "Fewer families than usual came to the clinic with skin sores or sore throats. That can mean less sickness around, or that it was hard to get to the clinic. Sores and sore throats still need a check.",
+      short: "less than usual"
+    }
+  };
+
+  var ICON = {
+    pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>',
+    chevron: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>',
+    back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>',
+    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.500 3 3 5-6"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></svg>',
+    clinic: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4z"/><path d="M12 11v6M9 14h6"/></svg>',
+    speak: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.500 9a4 4 0 0 1 0 6M19 6.500a7.500 7.500 0 0 1 0 11"/></svg>',
+    share: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.500"/><circle cx="18" cy="6" r="2.500"/><circle cx="18" cy="18" r="2.500"/><path d="m8.200 11 7.600-4M8.200 13l7.600 4"/></svg>',
+    heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.500-7-10a4 4 0 0 1 7-2.500A4 4 0 0 1 19 10c0 5.500-7 10-7 10z"/></svg>',
+    sore: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 40 26 12c2-3.500 6-4.500 9-2.500s4 6 2 9.500L22 44"/><circle class="spot" cx="27" cy="20" r="3"/><circle class="spot" cx="21" cy="30" r="2.400"/><circle class="spot" cx="29.500" cy="28" r="1.800"/></svg>',
+    throat: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M18 6v12c0 4-3 6-8 8-3 1.200-5 4-5 8v8M30 6v12c0 4 3 6 8 8 3 1.200 5 4 5 8v8"/><circle class="spot" cx="24" cy="20" r="4"/><path d="M24 10v3M24 27v3"/></svg>',
+    joint: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 6v14l10 6 10 16M26 6v10"/><circle class="spot" cx="24" cy="24" r="5"/></svg>'
+  };
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch];
+    });
+  }
+  function monthName(ym) { return MONTHS[Number(ym.slice(5, 7)) - 1]; }
+  function monthLabel(ym) { return monthName(ym) + " " + ym.slice(0, 4); }
+  function dateLabel(iso) {
+    return Number(iso.slice(8, 10)) + " " + MONTHS[Number(iso.slice(5, 7)) - 1] + " " + iso.slice(0, 4);
+  }
+  function community() {
+    return DATA.communities.filter(function (c) { return c.id === state.community; })[0];
+  }
+  function hasPoct(c) { return !!c.poct_start; }
+  function poctLive(c, ym) { return hasPoct(c) && c.poct_start.slice(0, 7) <= ym; }
+
+  function testLine(c) {
+    return hasPoct(c)
+      ? "The test takes about an hour and treatment can start the same day."
+      : "The clinic takes a swab and sends it to a lab. Come in early so care can start sooner.";
+  }
+
+  /* Circular run of months of one kind, e.g. "December to April". */
+  function seasonRange(kind) {
+    var s = DATA.season, n = s.length, start = -1, i;
+    for (i = 0; i < n; i++) {
+      if (s[i].kind === kind && s[(i + n - 1) % n].kind !== kind) { start = i; break; }
+    }
+    if (start < 0) { return ""; }
+    var end = start;
+    while (s[(end + 1) % n].kind === kind && (end + 1) % n !== start) { end = (end + 1) % n; }
+    return s[start].month + " to " + s[end].month;
+  }
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add("show");
+    clearTimeout(showToast.t);
+    showToast.t = setTimeout(function () { toast.classList.remove("show"); }, 2600);
+  }
+
+  /* ---------- screens ---------- */
+
+  function renderPicker() {
+    tabs.hidden = true;
+    screen.innerHTML =
+      '<p class="kicker">Our Community</p>' +
+      '<h1 class="title">Choose your community</h1>' +
+      '<p class="lead">See what your clinic is sharing about skin sores and sore throats where you live.</p>' +
+      '<input class="search" id="search" type="search" placeholder="Type a name" aria-label="Search for your community" autocomplete="off">' +
+      '<div class="pick-list" id="pick-list"></div>';
+    var list = document.getElementById("pick-list");
+    function draw(q) {
+      q = q.trim().toLowerCase();
+      var items = DATA.communities.filter(function (c) {
+        return !q || c.name.toLowerCase().indexOf(q) >= 0;
+      });
+      list.innerHTML = items.map(function (c) {
+        return '<button class="pick" data-id="' + c.id + '"><span><b>' + esc(c.name) + '</b><small>' +
+          esc(c.clinic) + '</small></span>' + ICON.chevron + '</button>';
+      }).join("") || '<p class="small">No community with that name. Try fewer letters.</p>';
+    }
+    draw("");
+    document.getElementById("search").addEventListener("input", function (e) { draw(e.target.value); });
+    list.addEventListener("click", function (e) {
+      var b = e.target.closest(".pick");
+      if (!b) { return; }
+      state.community = b.getAttribute("data-id");
+      state.tab = "month";
+      state.month = DATA.now;
+      try { localStorage.setItem(KEY, state.community); } catch (err) { /* private mode */ }
+      render();
+    });
+  }
+
+  function topbar(c) {
+    return '<div class="topbar"><div class="place">' + ICON.pin + '<span>' + esc(c.name) +
+      '</span></div><button class="link-btn" id="change">Change</button></div>';
+  }
+
+  function actions() {
+    var can = "speechSynthesis" in window;
+    return '<div class="actions">' +
+      (can ? '<button class="act' + (state.speaking ? " on" : "") + '" id="speak">' + ICON.speak +
+        '<span>' + (state.speaking ? "Stop" : "Read aloud") + '</span></button>' : "") +
+      '<button class="act" id="share">' + ICON.share + '<span>Share with family</span></button></div>';
+  }
+
+  function renderMonth(c) {
+    var idx = DATA.months.indexOf(state.month);
+    var u = c.updates[state.month];
+    var L = LEVELS[u.level];
+    var isNow = state.month === DATA.now;
+
+    // Last 12 months of levels, ending at the chosen month.
+    var from = Math.max(0, idx - 11);
+    var run = DATA.months.slice(from, idx + 1);
+    var bars = run.map(function (ym) {
+      var lv = c.updates[ym].level;
+      return '<div class="col' + (ym === state.month ? " now" : "") + '" title="' + monthLabel(ym) + ": " +
+        LEVELS[lv].short + '"><div class="bar ' + lv + '"></div><div class="lab">' +
+        monthName(ym).slice(0, 1) + '</div></div>';
+    }).join("");
+
+    var streak = 1;
+    while (idx - streak >= 0 && c.updates[DATA.months[idx - streak]].level === u.level) { streak++; }
+    var trend;
+    if (streak >= 3) {
+      trend = "It has been " + L.short + " for " + Math.min(streak, 12) + " months in a row.";
+    } else if (idx > 0 && c.updates[DATA.months[idx - 1]].level !== u.level) {
+      trend = "The month before it was " + LEVELS[c.updates[DATA.months[idx - 1]].level].short + ".";
+    } else {
+      trend = "It was the same the month before.";
+    }
+
+    var visits = u.visits === "none"
+      ? "No clinic visits for skin sores or sore throats were recorded in these three months."
+      : "In these three months there were " + u.visits + " clinic visits for skin sores or sore throats.";
+
+    var m = Number(state.month.slice(5, 7)) - 1;
+    var kind = DATA.season[m].kind;
+    var busy = seasonRange("busier"), quiet = seasonRange("quieter");
+    var seasonSay = kind === "busier"
+      ? monthName(state.month) + " is usually one of the busier months."
+      : kind === "quieter"
+        ? monthName(state.month) + " is usually one of the quieter months."
+        : monthName(state.month) + " sits between the quieter and the busier months.";
+    var maxRel = Math.max.apply(null, DATA.season.map(function (s) { return s.rel; }));
+    var season = DATA.season.map(function (s, i) {
+      return '<div class="col ' + s.kind + (i === m ? " now" : "") + '"><div class="bar" style="height:' +
+        Math.round(46 * s.rel / maxRel) + 'px"></div><div class="lab">' + s.month.slice(0, 1) + '</div></div>';
+    }).join("");
+
+    screen.innerHTML = topbar(c) +
+      '<div class="stepper">' +
+        '<button id="prev" aria-label="Earlier month"' + (idx === 0 ? " disabled" : "") + '>' + ICON.back + '</button>' +
+        '<div class="when">' + monthLabel(state.month) + '<small>' + (isNow ? "Latest update" : "Earlier update") + '</small></div>' +
+        '<button id="next" aria-label="Later month"' + (isNow ? " disabled" : "") + '>' + ICON.chevron + '</button>' +
+      '</div>' +
+      '<p class="kicker" data-speak>' + (isNow ? "This month" : monthName(state.month)) + " in " + esc(c.name) + '</p>' +
+      '<h1 class="title" data-speak>Skin sores and sore throats</h1>' +
+      '<section class="level ' + u.level + '">' +
+        '<div class="level-row">' +
+          '<div class="gauge" aria-hidden="true">' +
+            '<i class="' + (u.level ? "on" : "") + '"></i>' +
+            '<i class="' + (u.level !== "less" ? "on" : "") + '"></i>' +
+            '<i class="' + (u.level === "more" ? "on" : "") + '"></i>' +
+          '</div>' +
+          '<div><div class="level-word" data-speak>' + L.word + '.</div>' +
+          '<div class="level-sub">for ' + esc(c.name) + ' at this time of year</div></div>' +
+        '</div>' +
+        '<p class="say" data-speak>' + L.say + '</p>' +
+      '</section>' +
+      '<div class="shared">' + ICON.check + '<span data-speak>Shared by ' + esc(c.clinic) + ' on ' + u.shared_on + '.</span></div>' +
+      '<button class="cta" id="go-look">' + ICON.clinic +
+        '<span><b data-speak>Sores or a sore throat? Come in and get checked.</b>' +
+        '<span data-speak>' + esc(c.clinic) + '. ' + (hasPoct(c) ? "The test takes about an hour." : "Come in early.") + '</span></span></button>' +
+      '<section class="card"><h3>How it has been going</h3>' +
+        '<p data-speak>' + trend + '</p>' +
+        '<div class="dots" role="img" aria-label="Level for each of the last ' + run.length + ' months">' + bars + '</div>' +
+        '<div class="legend"><span><i style="background:var(--more-bg)"></i>More</span><span><i style="background:var(--usual-bg)"></i>About usual</span><span><i style="background:var(--less-bg)"></i>Less</span></div>' +
+        '<p class="small" style="margin-top:10px">' + visits + ' Each month looks at three months together and compares them with the same months in other years.</p>' +
+      '</section>' +
+      '<section class="card"><h3>Time of year</h3>' +
+        '<p data-speak>' + seasonSay + ' Skin sores and sore throats are usually busier from ' + busy + ' and quieter from ' + quiet + '.</p>' +
+        '<div class="season" role="img" aria-label="Usual pattern through the year across all clinics in the program">' + season + '</div>' +
+        '<p class="small" style="margin-top:10px">Pattern across all clinics in the program. Sores and sore throats need a check in every season.</p>' +
+      '</section>' +
+      actions();
+
+    document.getElementById("prev").addEventListener("click", function () { step(-1); });
+    document.getElementById("next").addEventListener("click", function () { step(1); });
+    document.getElementById("go-look").addEventListener("click", function () { go("look"); });
+  }
+
+  function renderLook(c) {
+    screen.innerHTML = topbar(c) +
+      '<p class="kicker">What to look out for</p>' +
+      '<h1 class="title" data-speak>You know your kids best</h1>' +
+      '<p class="lead" data-speak>Two things to look for. Both are common, and both can be treated.</p>' +
+      '<section class="card sign"><div class="icon">' + ICON.sore + '</div><div>' +
+        '<h3 data-speak>Skin sores</h3>' +
+        '<p data-speak>Sores, scabs or crusty spots on the skin, often on arms and legs. They can be itchy, weepy or sore.</p></div></section>' +
+      '<section class="card sign"><div class="icon">' + ICON.throat + '</div><div>' +
+        '<h3 data-speak>Sore throat</h3>' +
+        '<p data-speak>It hurts to swallow, or your child does not want to eat or drink. Sometimes there is a fever too.</p></div></section>' +
+      '<section class="come">' +
+        '<h3>What to do</h3>' +
+        '<p data-speak>If your child has these, come to ' + esc(c.clinic) + '.</p>' +
+        '<p data-speak>' + testLine(c) + '</p>' +
+      '</section>' +
+      '<section class="card"><h3>Simple steps</h3><ol class="steps">' +
+        '<li data-speak>Look at your kids\' skin, like after a wash or a swim.</li>' +
+        '<li data-speak>Ask if their throat is sore.</li>' +
+        '<li data-speak>Come in early. No need to wait and see if it goes away.</li>' +
+      '</ol></section>' +
+      '<section class="card sign"><div class="icon">' + ICON.joint + '</div><div>' +
+        '<h3 data-speak>Come in straight away</h3>' +
+        '<p data-speak>If your child has sore or swollen joints, or a fever that will not go away.</p></div></section>' +
+      '<section class="card"><h3>Why come early?</h3>' +
+        '<p data-speak>Treating skin sores and sore throats early helps keep kids\' hearts strong.</p>' +
+        '<p class="small" style="margin-top:8px">Across all clinics in the program, about ' + DATA.found_in_10 +
+        ' in 10 tests find Strep A, at any time of year. Only the clinic can tell, with a test.</p>' +
+      '</section>' +
+      actions();
+  }
+
+  function renderClinic(c) {
+    var u = c.updates[state.month];
+    var testing;
+    if (hasPoct(c)) {
+      testing = '<div class="fact">' + ICON.clock + '<div><b data-speak>Test result in about an hour</b>' +
+        '<span data-speak>On-the-spot Strep A testing at this clinic since ' + dateLabel(c.poct_start) + '.</span>' +
+        (!poctLive(c, state.month) ? '<span>In ' + monthLabel(state.month) + ', before this, swabs went to a lab and took a few days.</span>' : "") +
+        '</div></div>' +
+        '<div class="fact">' + ICON.heart + '<div><b data-speak>Treatment can start the same day</b>' +
+        '<span data-speak>You can wait at the clinic for the result.</span></div></div>';
+    } else {
+      testing = '<div class="fact">' + ICON.clock + '<div><b data-speak>Swabs go to a lab</b>' +
+        '<span data-speak>This clinic does not have on-the-spot testing yet. Results take a few days, so come in early.</span></div></div>' +
+        '<div class="fact">' + ICON.heart + '<div><b data-speak>The clinic will look after you</b>' +
+        '<span data-speak>Staff can check your child on the day and tell you what happens next.</span></div></div>';
+    }
+    screen.innerHTML = topbar(c) +
+      '<p class="kicker">Your clinic</p>' +
+      '<section class="clinic-card">' +
+        '<div class="name" data-speak>' + esc(c.clinic) + '</div>' +
+        '<div class="where" data-speak>' + esc(c.name) + '</div>' +
+        testing +
+      '</section>' +
+      '<section class="card"><h3>Who shares these updates?</h3>' +
+        '<p data-speak>' + esc(c.clinic) + ' decides what goes out to families each month.</p>' +
+        '<div class="shared">' + ICON.check + '<span>Latest update shared on ' + c.updates[DATA.now].shared_on + '.</span></div>' +
+      '</section>' +
+      '<section class="card"><h3>What this app does not do</h3>' +
+        '<ul class="plain-list">' +
+          '<li>It does not show names or anything about one person.</li>' +
+          '<li>It does not show small numbers. It says "a few" instead.</li>' +
+          '<li>It cannot tell you if your child is sick. Only a check at the clinic can.</li>' +
+          '<li>It only compares ' + esc(c.name) + ' with ' + esc(c.name) + ', never with other places.</li>' +
+        '</ul>' +
+        '<p class="small" style="margin-top:10px">Demo built on synthetic data. No real people or communities.</p>' +
+      '</section>' +
+      actions();
+    void u;
+  }
+
+  /* ---------- actions ---------- */
+
+  function stopSpeaking() {
+    if ("speechSynthesis" in window) { window.speechSynthesis.cancel(); }
+    state.speaking = false;
+  }
+
+  function speak() {
+    if (state.speaking) { stopSpeaking(); syncSpeakButton(); return; }
+    var parts = [].map.call(screen.querySelectorAll("[data-speak]"), function (el) {
+      var t = el.textContent.trim();
+      return /[.?!]$/.test(t) ? t : t + ".";
+    });
+    var utter = new SpeechSynthesisUtterance(parts.join(" "));
+    utter.lang = "en-AU";
+    utter.rate = 0.92;
+    utter.onend = utter.onerror = function () { state.speaking = false; syncSpeakButton(); };
+    state.speaking = true;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utter);
+    syncSpeakButton();
+  }
+
+  function syncSpeakButton() {
+    var b = document.getElementById("speak");
+    if (!b) { return; }
+    b.classList.toggle("on", state.speaking);
+    b.querySelector("span").textContent = state.speaking ? "Stop" : "Read aloud";
+  }
+
+  function shareText(c) {
+    var u = c.updates[state.month];
+    return c.name + ", " + monthLabel(state.month) + ": skin sores and sore throats are " +
+      LEVELS[u.level].short + " for this time of year. If your child has skin sores or a sore throat, come to " +
+      c.clinic + ". " + testLine(c) + " Shared by " + c.clinic + " on " + u.shared_on + ". (Demo, synthetic data.)";
+  }
+
+  function share() {
+    var c = community(), text = shareText(c);
+    if (navigator.share) {
+      navigator.share({ title: c.name + " community update", text: text }).catch(function () { /* closed */ });
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(
+        function () { showToast("Copied. Paste it into a message to family."); },
+        function () { showToast(text); }
+      );
+    } else {
+      showToast(text);
+    }
+  }
+
+  function step(k) {
+    var i = DATA.months.indexOf(state.month) + k;
+    if (i < 0 || i >= DATA.months.length) { return; }
+    state.month = DATA.months[i];
+    stopSpeaking();
+    var top = screen.scrollTop;
+    render();
+    screen.scrollTop = top;
+  }
+
+  function go(tab) {
+    state.tab = tab;
+    stopSpeaking();
+    render();
+    screen.scrollTop = 0;
+  }
+
+  function render() {
+    var c = state.community && community();
+    if (!c) { renderPicker(); return; }
+    tabs.hidden = false;
+    [].forEach.call(tabs.querySelectorAll(".tab"), function (t) {
+      var on = t.getAttribute("data-tab") === state.tab;
+      t.classList.toggle("on", on);
+      if (on) { t.setAttribute("aria-current", "page"); } else { t.removeAttribute("aria-current"); }
+    });
+    if (state.tab === "look") { renderLook(c); } else if (state.tab === "clinic") { renderClinic(c); } else { renderMonth(c); }
+    document.getElementById("change").addEventListener("click", function () {
+      stopSpeaking();
+      state.community = null;
+      try { localStorage.removeItem(KEY); } catch (err) { /* private mode */ }
+      render();
+      screen.scrollTop = 0;
+    });
+    var sp = document.getElementById("speak");
+    if (sp) { sp.addEventListener("click", speak); }
+    document.getElementById("share").addEventListener("click", share);
+  }
+
+  tabs.addEventListener("click", function (e) {
+    var t = e.target.closest(".tab");
+    if (t) { go(t.getAttribute("data-tab")); }
+  });
+
+  // Left and right arrow keys step through months (handy on a projector).
+  document.addEventListener("keydown", function (e) {
+    if (!state.community || state.tab !== "month" || e.target.tagName === "INPUT") { return; }
+    if (e.key === "ArrowLeft") { step(-1); }
+    if (e.key === "ArrowRight") { step(1); }
+  });
+
+  try { state.community = localStorage.getItem(KEY); } catch (err) { /* private mode */ }
+  if (location.hash.length > 1) { state.community = location.hash.slice(1); }
+  window.addEventListener("pagehide", stopSpeaking);
+  render();
+})();
