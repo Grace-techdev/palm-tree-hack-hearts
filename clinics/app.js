@@ -65,7 +65,7 @@
     </svg>`;
   }
 
-  function trendChart(c) {
+  function trendChart(c, showCounts) {
     const W = 880, H = 320, L = 44, R = 16, T = 16, B = 34;
     const w = +state.win;
     const idx = D.months.map((_, i) => i).filter((i) => i >= w - 1);
@@ -83,8 +83,8 @@
     const years = idx.filter((i) => D.months[i].endsWith("-01") || i === idx[0]);
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Visits over time against this clinic's own usual">
       <rect x="${L}" y="${y(floor)}" width="${W - L - R}" height="${y(0) - y(floor)}" fill="rgba(244,239,230,0.05)"/>
-      <text x="${W - R - 4}" y="${y(floor) + 14}" text-anchor="end">counts under ${floor} are hidden</text>
-      ${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
+      <text x="${W - R - 4}" y="${y(floor) + 14}" text-anchor="end">${showCounts ? "counts under " + floor + " are hidden" : "this clinic shares the shape of its trend, not the counts"}</text>
+      ${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/>${showCounts ? `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>` : ""}`).join("")}
       ${years.map((i) => `<text x="${x(i)}" y="${H - 10}">${D.months[i].endsWith("-01") ? D.months[i].slice(0, 4) : ""}</text><line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H - B}" stroke="var(--line)"/>`).join("")}
       <line x1="${x(state.month)}" x2="${x(state.month)}" y1="${T}" y2="${H - B}" stroke="var(--paper)" stroke-dasharray="2 4"/>
       <polyline fill="none" stroke="var(--mixed)" stroke-width="2" stroke-dasharray="6 5" points="${line(usual)}"/>
@@ -209,7 +209,7 @@
       <div class="panel"><span>Treated same day</span>${share.treatment ? `<b>${pct < 0 ? "–" : pct + "%"}</b><small>${pct < 0 ? "too few treated to show" : "of people treated"}</small>` : `<b>–</b><small>not shared</small>`}</div>
     </div>
     <div class="detail-grid">
-      <div class="panel"><h2>Visits against this clinic's own usual, 2023 to 2025</h2>${trendChart(c)}</div>
+      <div class="panel"><h2>Visits against this clinic's own usual, 2023 to 2025</h2>${trendChart(c, share.counts)}</div>
       <div class="panel">
         <h2>How to read this</h2>
         <ul class="rules" style="margin-top:0">
@@ -333,7 +333,7 @@
   document.addEventListener("change", (e) => {
     const el = e.target;
     const a = el.dataset.act;
-    if (a === "switch") { state.me = el.value; state.detail = null; if (state.tab === "detail") state.tab = "region"; }
+    if (a === "switch") { state.me = el.value; state.detail = null; state.tab = "region"; }
     else if (a === "detail-select") state.detail = el.value;
     else if (a === "share") state.sharing[state.me] = Object.assign(shareOf(state.me), { [el.dataset.key]: el.checked });
     else return;

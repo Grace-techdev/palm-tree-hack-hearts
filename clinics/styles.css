@@ -109,7 +109,7 @@ select:focus, input:focus, textarea:focus, button:focus-visible { outline: 2px s
 .detail-grid { display: grid; grid-template-columns: 1fr 340px; gap: 18px; align-items: start; }
 .big-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
 .big-stats .panel b { font-family: var(--display); font-size: 40px; line-height: 1; display: block; }
-.big-stats .panel span { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; }
+.big-stats .panel > span { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; }
 .big-stats .panel small { color: var(--muted); display: block; margin-top: 4px; }
 svg text { font-family: var(--sans); fill: var(--muted); font-size: 12px; }
 
