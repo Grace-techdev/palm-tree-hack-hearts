@@ -123,6 +123,9 @@ export function count(n: number): string {
   return n.toLocaleString('en-AU');
 }
 
-export function plural(n: number, one: string, many: string): string {
-  return n === 1 ? one : many;
+/** Same rule, for a figure on its own: 0, "fewer than 5", or the number. */
+export function figure(n: number): string {
+  if (n === 0) return '0';
+  if (n < program.smallCount) return 'fewer than 5';
+  return n.toLocaleString('en-AU');
 }

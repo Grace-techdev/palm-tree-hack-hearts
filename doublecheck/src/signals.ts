@@ -36,13 +36,22 @@ export function artefacts(m: MonthRow): Signal[] {
   return m.signals.filter((s) => !s.real && inScope(s));
 }
 
+/** The month to open on: the latest full month with something that needs a person. */
+export function latestMonthWithSignals(): number {
+  for (let i = program.months.length - 1; i >= 0; i--) {
+    const m = program.months[i];
+    if (!m.partial && realSignals(m).length > 0) return i;
+  }
+  return Math.max(0, program.months.length - 2);
+}
+
 export const suggested = (s: Signal): Choice => (s.kind === 'poctgap' ? 'skip' : 'act');
 
 /** Data-level fixes the machine makes on its own. Never a task for the manager. */
 export function autoMarks(m: MonthRow): Line[] {
   const lines: Line[] = [
     {
-      text: `${count(m.runs)} analyser runs each match their clinic record.${m.resent > 0 ? ` ${cap(count(m.resent))} resent ${m.resent === 1 ? 'message was' : 'messages were'} merged.` : ''}`,
+      text: `${count(m.runs)} analyser runs each match their clinic record.${m.resent > 0 ? ` ${cap(count(m.resent))} resent messages were merged and counted once.` : ''}`,
       source: 'HL7 messages against gas_poct_runs.csv',
     },
   ];
@@ -54,19 +63,19 @@ export function autoMarks(m: MonthRow): Line[] {
   }
   if (m.firstFailed > 0) {
     lines.push({
-      text: `${cap(count(m.firstFailed))} first runs with no valid result were repeated${m.stillInvalid > 0 ? `; ${count(m.stillInvalid)} still had none, went to the lab and stay out of positivity` : ''}.`,
+      text: `${cap(count(m.firstFailed))} first runs with no valid result were repeated.${m.stillInvalid > 0 ? ` ${cap(count(m.stillInvalid))} still had none: those samples went to the lab and stay out of positivity.` : ''}`,
       source: 'gas_poct_runs.csv run_sequence',
     });
   }
   if (m.cultured > 0) {
     const dis = m.poctPosLabNeg + m.poctNegLabPos;
     lines.push({
-      text: `${cap(count(m.cultured))} samples were tested on the analyser and in the lab; ${dis === 0 ? 'all agreed' : `all but ${count(dis)} agreed`}.`,
+      text: `${cap(count(m.cultured))} samples were tested on the analyser and in the lab. ${dis === 0 ? 'All agreed' : `${cap(count(dis))} did not agree; the lab result is on file`}.`,
       source: 'gas_tests.csv final_result against lab_culture_result',
     });
   }
   if (m.duplicateVisits > 0) {
-    lines.push({ text: `${cap(count(m.duplicateVisits))} same-day duplicate ${m.duplicateVisits === 1 ? 'visit was' : 'visits were'} left out of counts.`, source: 'gas_visits.csv exclude_from_counts' });
+    lines.push({ text: `${cap(count(m.duplicateVisits))} same-day duplicate visits were left out of counts.`, source: 'gas_visits.csv exclude_from_counts' });
   }
   if (m.partial) {
     lines.push({ text: 'Part month: the data stops on 15 December 2025, so no clinic is called quiet.', source: 'gas_visits.csv latest visit_date' });

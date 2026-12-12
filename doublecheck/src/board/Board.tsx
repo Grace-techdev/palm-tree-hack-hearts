@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
-import { DEMO_MONTH, MONTHS, buildCapsules, count, monthLabel, program } from '../data/program';
-import { artefacts, realSignals, suggested } from '../signals';
+import { DEMO_MONTH, MONTHS, buildCapsules, figure, monthLabel, program } from '../data/program';
+import { artefacts, latestMonthWithSignals, realSignals, suggested } from '../signals';
 import { act, decisionsFor, openSignals, params, useShared } from '../store';
 import { Wall, type ColumnMark, type Lens } from '../three/Wall';
 import { Mark, Phone, SignalCard } from '../phone/Phone';
@@ -102,6 +102,16 @@ export function Board() {
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
+  }, []);
+
+  // Opened without the replay: never land on a month with nothing to decide
+  // (December 2025 is a part month). Go to the latest full month with signals.
+  useEffect(() => {
+    if (intro || FROM_DASH) return;
+    const m = MONTHS[shared.month];
+    if (m.partial || realSignals(m).length === 0) act.setMonth(latestMonthWithSignals());
+    // Only on load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const firstReveal = useRef(true);
@@ -341,7 +351,7 @@ export function Board() {
             <b>
               {(sofar.runs + sofar.resent).toLocaleString('en-AU')} → {sofar.runs.toLocaleString('en-AU')}
             </b>
-            <i>messages to runs · {count(sofar.resent)} arrived twice</i>
+            <i>messages to runs · {figure(sofar.resent)} arrived twice, merged</i>
           </button>
           <button className={lens === 2 ? 'on' : ''} onClick={() => setLens(2)}>
             <span>
@@ -349,15 +359,15 @@ export function Board() {
             </span>
             <b>{agreePct && sofar.cultured >= 5 ? `${agreePct}% agree` : 'agree'}</b>
             <i>
-              {count(sofar.cultured)} tested both ways · {count(dis)} differ
+              {figure(sofar.cultured)} tested both ways · {figure(dis)} differ
             </i>
           </button>
           <button className={lens === 3 ? 'on' : ''} onClick={() => setLens(3)}>
             <span>
               <kbd>3</kbd> ✓ Run, repeat
             </span>
-            <b>{count(sofar.failed)} repeated</b>
-            <i>{count(sofar.still)} still no valid result, sent to lab</i>
+            <b>{figure(sofar.failed)} repeated</b>
+            <i>{figure(sofar.still)} still with no valid result, sent to lab</i>
           </button>
         </div>
         <div className="b-month">

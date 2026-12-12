@@ -2,8 +2,8 @@
 // and which notes are approved. Saved on the device and, in a room, relayed to
 // every other device in that room (the phone and the big screen).
 import { useSyncExternalStore } from 'react';
-import { DEMO_MONTH, MONTHS, monthLabel } from './data/program';
-import { realSignals, type Choice, type Decision } from './signals';
+import { MONTHS, monthLabel } from './data/program';
+import { latestMonthWithSignals, realSignals, type Choice, type Decision } from './signals';
 
 export interface Shared {
   rev: number;
@@ -26,7 +26,7 @@ export const isWide = () =>
 export const room: string | null = params.get('room') ?? (isWide() ? 'stage' : null);
 
 function fresh(): Shared {
-  return { rev: 0, month: DEMO_MONTH, decisions: {}, approvals: {}, log: [] };
+  return { rev: 0, month: latestMonthWithSignals(), decisions: {}, approvals: {}, log: [] };
 }
 
 function load(): Shared {
