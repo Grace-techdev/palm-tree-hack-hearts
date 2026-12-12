@@ -1,20 +1,56 @@
 import { useEffect, useRef, useState } from 'react';
-import { MONTHS, count, monthLabel, program } from '../data/program';
-import { autoLines, checksFor, noteLines, noteTitle } from '../checks';
-import { act, confirmationsFor, params, useShared } from '../store';
+import { MONTHS, count, monthLabel, program, type Signal } from '../data/program';
+import { SCOPE, artefacts, autoMarks, noteLines, noteTitle, realSignals, suggested, type Decision } from '../signals';
+import { act, dashboardLink, decisionsFor, params, useShared } from '../store';
 
 const time = (at: number) => new Date(at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
 
-export function Mark({ size = 22 }: { size?: number }) {
+export function Mark({ size = 22, on = true }: { size?: number; on?: boolean }) {
   return (
-    <span className="mark" style={{ width: size * 1.9, height: size }} aria-hidden>
+    <span className={`mark ${on ? 'mark--on' : ''}`} style={{ width: size * 1.9, height: size }} aria-hidden>
       <i />
       <i />
     </span>
   );
 }
 
-/** The phone: this month's checks that need a person, then the note. */
+/** One signal, its two checks and the suggested action. Used on the phone and the big screen. */
+export function SignalCard({ sig, decision, children, index = 0 }: { sig: Signal; decision?: Decision; children?: React.ReactNode; index?: number }) {
+  return (
+    <article
+      className={`sig sig--${sig.kind} ${sig.real ? '' : 'sig--artefact'} ${decision ? `sig--${decision.choice}` : ''}`}
+      style={{ ['--i' as string]: index }}
+    >
+      <p className="sig-k">{sig.clinic}</p>
+      <h4>{sig.title}</h4>
+      <p className="sig-why">{sig.why}</p>
+      <div className="sig-capsule">
+        {sig.checks.map((c, i) => (
+          <div key={i} className={`sig-half ${c.ok ? 'ok' : 'no'}`}>
+            <b>
+              <i>{c.ok ? '✓' : '↩'}</i>
+              {c.q}
+            </b>
+            <span>{c.a}</span>
+          </div>
+        ))}
+      </div>
+      <p className="sig-verdict">{sig.verdict}</p>
+      {sig.real ? (
+        <div className="sig-action">
+          <small>{decision ? (decision.choice === 'act' ? `Act · ${decision.by}` : `Not needed · ${decision.by}`) : 'Suggested action'}</small>
+          {sig.action}
+          {decision?.note && <em>“{decision.note}”</em>}
+        </div>
+      ) : (
+        <div className="sig-checked">✓ Checked and set aside. Nothing to do.</div>
+      )}
+      {children}
+    </article>
+  );
+}
+
+/** The phone: what needs me this month, then the note. */
 export function Phone({ docked }: { docked?: boolean }) {
   const s = useShared();
   const [name, setName] = useState(() => params.get('name') ?? localStorage.getItem('dc-name') ?? '');
@@ -30,38 +66,36 @@ export function Phone({ docked }: { docked?: boolean }) {
   }, [name]);
 
   const row = MONTHS[s.month];
-  const checks = checksFor(row);
-  const conf = confirmationsFor(s, s.month);
-  const open = checks.filter((c) => !conf[c.id]);
+  const real = realSignals(row);
+  const gone = artefacts(row);
+  const dec = decisionsFor(s, s.month);
+  const open = real.filter((x) => !dec[x.id]);
   const approval = s.approvals[row.month];
   const unlocked = open.length === 0;
-  const note = noteLines(row, conf);
-  // When the last check is confirmed, bring the note into view.
+  const note = noteLines(row, dec);
+
+  // When the last decision is made, bring the note into view.
   const noteRef = useRef<HTMLElement>(null);
   const wasUnlocked = useRef(unlocked);
   useEffect(() => {
     if (unlocked && !wasUnlocked.current) noteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     wasUnlocked.current = unlocked;
   }, [unlocked, s.month]);
-  const confirmers = [...new Set(checks.map((c) => conf[c.id]?.by).filter(Boolean))] as string[];
 
   const copy = () => {
-    const body = [
-      noteTitle(row),
-      'Strep A point-of-care testing. Synthetic data.',
-      '',
-      ...note.map((l) => `- ${l.text}`),
-      '',
-      confirmers.length ? `Checks confirmed by: ${confirmers.join(', ')}.` : '',
-      approval ? `Approved for sharing by ${approval.by}.` : '',
-      program.source,
-    ]
-      .filter((l) => l !== '')
+    const body = [noteTitle(row), '', ...note.map((l) => `- ${l.text}`), '', approval ? `Approved for sharing by ${approval.by}.` : '', program.source]
+      .filter((l, i) => l !== '' || i === 1)
       .join('\n');
     navigator.clipboard?.writeText(body).then(
       () => setCopied(true),
       () => setCopied(false),
     );
+  };
+
+  const decide = (id: string, choice: 'act' | 'skip') => {
+    act.decide(s.month, id, choice, name, noting === id ? text : undefined);
+    setNoting(null);
+    setText('');
   };
 
   return (
@@ -83,7 +117,9 @@ export function Phone({ docked }: { docked?: boolean }) {
           <div>
             <h2>{monthLabel(row.month)}</h2>
             <p>
-              {count(row.tests)} tests · {count(row.runs)} analyser runs{row.partial ? ' · part month' : ''}
+              {count(row.allTests)} Strep A tests{row.positivityPct !== null ? ` · ${row.positivityPct}% positive` : ''}
+              {row.partial ? ' · part month' : ''}
+              {SCOPE !== 'ALL' ? ` · ${SCOPE}` : ''}
             </p>
           </div>
           <button onClick={() => act.setMonth(s.month + 1)} disabled={s.month === MONTHS.length - 1} aria-label="Next month">
@@ -95,99 +131,93 @@ export function Phone({ docked }: { docked?: boolean }) {
       <div className="p-scroll">
         <section>
           <h3 className={open.length ? 'h-hot' : 'h-ok'}>
-            {checks.length === 0
-              ? 'Nothing needs a person this month'
+            {real.length === 0
+              ? 'Nothing needs you this month'
               : open.length === 0
-                ? 'Every check has been confirmed'
-                : `${open.length} ${open.length === 1 ? 'check needs' : 'checks need'} a person`}
+                ? 'Every signal has a decision'
+                : `${open.length} ${open.length === 1 ? 'thing needs' : 'things need'} you this month`}
           </h3>
-          {checks.map((c) => {
-            const done = conf[c.id];
-            if (done) {
-              return (
-                <article key={c.id} className="card card--done">
-                  <span className="tick">✓</span>
-                  <div>
-                    <b>{c.done}</b>
-                    <p>
-                      {c.title}. Confirmed by {done.by}, {time(done.at)}.
-                    </p>
-                    {done.note && <p className="quote">“{done.note}”</p>}
-                  </div>
-                  {!approval && (
-                    <button className="undo" onClick={() => act.undo(s.month, c.id)}>
-                      Undo
-                    </button>
-                  )}
-                </article>
-              );
-            }
+          {real.map((sig, i) => {
+            const d = dec[sig.id];
             return (
-              <article key={c.id} className={`card card--${c.kind}`}>
-                <p className="pair">{c.pair}</p>
-                <h4>{c.title}</h4>
-                <p className="why">{c.reason}</p>
-                <code>{c.source}</code>
-                {noting === c.id && (
-                  <textarea
-                    autoFocus
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                    placeholder="What do you know about this? (optional)"
-                    maxLength={160}
-                    rows={2}
-                  />
-                )}
-                <div className="card-actions">
-                  <button
-                    className="go"
-                    onClick={() => {
-                      act.confirm(s.month, c.id, name, noting === c.id ? text : undefined);
-                      setNoting(null);
-                      setText('');
-                    }}
-                  >
-                    {c.action}
-                  </button>
-                  {noting !== c.id && (
-                    <button
-                      className="ghostbtn"
-                      onClick={() => {
-                        setNoting(c.id);
-                        setText('');
-                      }}
-                    >
-                      Add a note
+              <SignalCard key={sig.id} sig={sig} decision={d} index={i}>
+                <code>{sig.source}</code>
+                {d ? (
+                  !approval && (
+                    <button className="undo" onClick={() => act.undo(s.month, sig.id)}>
+                      Change this decision ({time(d.at)})
                     </button>
-                  )}
-                </div>
-              </article>
+                  )
+                ) : (
+                  <>
+                    {noting === sig.id && (
+                      <textarea
+                        autoFocus
+                        value={text}
+                        onChange={(e) => setText(e.target.value)}
+                        placeholder="What do you know about this? (optional)"
+                        maxLength={160}
+                        rows={2}
+                      />
+                    )}
+                    <div className="card-actions">
+                      <button className={`go ${suggested(sig) === 'act' ? 'go--first' : ''}`} onClick={() => decide(sig.id, 'act')}>
+                        Act
+                      </button>
+                      <button className={`go go--alt ${suggested(sig) === 'skip' ? 'go--first' : ''}`} onClick={() => decide(sig.id, 'skip')}>
+                        Not needed
+                      </button>
+                      {noting !== sig.id && (
+                        <button
+                          className="ghostbtn"
+                          onClick={() => {
+                            setNoting(sig.id);
+                            setText('');
+                          }}
+                        >
+                          Add a note
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </SignalCard>
             );
           })}
         </section>
 
-        <section>
-          <h3>Checked twice by the machine, nothing to do</h3>
-          <ul className="auto">
-            {autoLines(row).map((l) => (
-              <li key={l.text}>
-                <span className="tick tick--s">✓</span>
-                <div>
-                  {l.text}
-                  <code>{l.source}</code>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+        {(gone.length > 0 || true) && (
+          <section>
+            <h3>Checked for you, nothing to do</h3>
+            <ul className="auto">
+              {gone.map((g) => (
+                <li key={g.id}>
+                  <span className="tick tick--s">✓</span>
+                  <div>
+                    <b>{g.clinic}: looked quiet.</b> {g.checks.find((c) => !c.ok)?.a}
+                    <code>{g.source}</code>
+                  </div>
+                </li>
+              ))}
+              {autoMarks(row).map((l) => (
+                <li key={l.text}>
+                  <span className="tick tick--s">✓</span>
+                  <div>
+                    {l.text}
+                    <code>{l.source}</code>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section ref={noteRef} className={`note ${unlocked ? 'note--open' : 'note--locked'} ${approval ? 'note--approved' : ''}`}>
           <p className="pair">{approval ? 'Approved for sharing' : unlocked ? 'Ready for a named person' : 'Locked'}</p>
           <h3>{noteTitle(row)}</h3>
           {!unlocked ? (
             <p className="why">
-              This note unlocks when {open.length === 1 ? 'the check above is' : `the ${open.length} checks above are`} confirmed. Nothing leaves the clinic before
-              that.
+              Unlocks when {open.length === 1 ? 'the signal above has' : `the ${open.length} signals above have`} a decision. Nothing leaves the clinic before that.
             </p>
           ) : (
             <>
@@ -199,7 +229,7 @@ export function Phone({ docked }: { docked?: boolean }) {
                   </li>
                 ))}
               </ul>
-              <p className="small">Written from counts only, by a fixed template. Counts under 5 are never shown as a number. No person can be picked out.</p>
+              <p className="small">Written from counts and your decisions only, by a fixed template. Counts under 5 are never shown. No person can be picked out.</p>
               {approval ? (
                 <div className="stamp">
                   <span className="tick">✓</span>
@@ -207,8 +237,11 @@ export function Phone({ docked }: { docked?: boolean }) {
                     <b>Approved by {approval.by}</b>
                     <p>{time(approval.at)}. This note is theirs to share, or not.</p>
                   </div>
+                  <a className="go go--first dash" href={dashboardLink(s.month, approval.by, approval.at)} target={docked ? '_blank' : undefined} rel="noreferrer">
+                    See this month's dashboard
+                  </a>
                   <button className="ghostbtn" onClick={copy}>
-                    {copied ? 'Copied' : 'Copy'}
+                    {copied ? 'Copied' : 'Copy note'}
                   </button>
                   <button className="undo" onClick={() => act.withdraw(s.month)}>
                     Withdraw

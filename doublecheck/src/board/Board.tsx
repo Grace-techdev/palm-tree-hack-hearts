@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { DEMO_MONTH, MONTHS, buildCapsules, count, monthLabel, program } from '../data/program';
-import { checksFor, disagreements } from '../checks';
-import { act, openChecks, params, useShared } from '../store';
+import { artefacts, realSignals, suggested } from '../signals';
+import { act, decisionsFor, openSignals, params, useShared } from '../store';
 import { Wall, type ColumnMark, type Lens } from '../three/Wall';
-import { Mark, Phone } from '../phone/Phone';
+import { Mark, Phone, SignalCard } from '../phone/Phone';
 
 const STILL = params.has('still');
+const FROM_DASH = params.has('period');
 const LAST = MONTHS.length - 1;
 
 function useViewport() {
@@ -20,12 +21,13 @@ function useViewport() {
 }
 
 const PAIRS: { left: string; right: string }[] = [
-  { left: 'the analyser’s message', right: 'the clinic’s record' },
-  { left: 'the analyser', right: 'the lab' },
-  { left: 'the first run', right: 'the repeat' },
+  { left: 'Is it the season?', right: 'Did the feed stop?' },
+  { left: 'Was the result slow?', right: 'A date artefact?' },
+  { left: 'Counted twice?', right: 'Too few to tell?' },
 ];
+const BEATS = ['A clinic goes quiet.', 'Treatment waits a day.', 'An analyser keeps failing.'];
 
-/** Ten seconds: one capsule, two halves, three pairs, then a person. */
+/** Ten seconds: three signals, each checked twice, then the question a manager asks. */
 function Opening({ onDone }: { onDone: () => void }) {
   const [beat, setBeat] = useState(0);
   useEffect(() => {
@@ -44,9 +46,9 @@ function Opening({ onDone }: { onDone: () => void }) {
           <em>{pair.right}</em>
         </span>
       </div>
-      <h1>{beat < 3 ? 'Every Strep A result is checked twice.' : 'Then a person says yes.'}</h1>
+      <h1>{beat < 3 ? BEATS[beat] : 'What needs me this month?'}</h1>
       <p className="o-sub">
-        {beat < 3 ? `Check ${beat + 1} of 3` : 'Nothing leaves the clinic until someone with a name approves it.'}
+        {beat < 3 ? 'Real, or a trick of the data? Every signal is checked twice.' : 'Signal. Double check. Act. A named person approves what leaves the clinic.'}
       </p>
     </div>
   );
@@ -55,10 +57,10 @@ function Opening({ onDone }: { onDone: () => void }) {
 export function Board() {
   const shared = useShared();
   const { w, h } = useViewport();
-  const [intro, setIntro] = useState(!STILL && !params.has('skip'));
-  const [revealed, setRevealed] = useState(STILL || params.has('skip') ? LAST : -1);
+  const [intro, setIntro] = useState(!STILL && !FROM_DASH && !params.has('skip'));
+  const [revealed, setRevealed] = useState(STILL || FROM_DASH || params.has('skip') ? LAST : -1);
   const [playing, setPlaying] = useState(false);
-  const [zoom, setZoom] = useState(params.has('zoom'));
+  const [zoom, setZoom] = useState(params.has('zoom') || FROM_DASH);
   const [lens, setLens] = useState<Lens>(0);
   const [docked, setDocked] = useState(true);
   const [marks, setMarks] = useState<ColumnMark[]>([]);
@@ -102,8 +104,11 @@ export function Board() {
     return () => ro.disconnect();
   }, []);
 
+  const firstReveal = useRef(true);
   useEffect(() => {
-    wallRef.current?.setRevealed(revealed);
+    // Opened straight onto the full wall (?skip, ?still, from the dashboard): no rain of capsules.
+    wallRef.current?.setRevealed(revealed, !(firstReveal.current && revealed === LAST));
+    firstReveal.current = false;
   }, [revealed]);
   useEffect(() => {
     wallRef.current?.setLens(lens);
@@ -112,14 +117,18 @@ export function Board() {
     wallRef.current?.setFocus(zoom && revealed >= 0 ? cur : null);
   }, [zoom, cur, revealed]);
   useEffect(() => {
-    wallRef.current?.setResolved(
-      MONTHS.map((m) => ({
-        resent: !!shared.checks[`${m.month}:resent`],
-        lab: !!shared.checks[`${m.month}:lab`],
-        repeat: !!shared.checks[`${m.month}:repeat`],
-      })),
+    wallRef.current?.setSignals(
+      MONTHS.map((m, i) => {
+        const real = realSignals(m);
+        const open = openSignals(shared, i).length;
+        const acted = real.filter((x) => shared.decisions[`${m.month}:${x.id}`]?.choice === 'act').length;
+        return { open, acted };
+      }),
     );
-  }, [shared.checks]);
+  }, [shared.decisions]);
+  useEffect(() => {
+    wallRef.current?.setApproved(MONTHS.map((m) => !!shared.approvals[m.month]));
+  }, [shared.approvals]);
 
   // A fresh approval ripples through its month, then the month returns to the wall.
   const seen = useRef(shared.approvals);
@@ -207,8 +216,8 @@ export function Board() {
       setPlaying(false);
       setRevealed(LAST);
     } else if (k === 'c') {
-      const next = openChecks(shared, cur)[0];
-      if (next) act.confirm(cur, next.id, localStorage.getItem('dc-name') ?? '');
+      const next = openSignals(shared, cur)[0];
+      if (next) act.decide(cur, next.id, suggested(next), localStorage.getItem('dc-name') ?? '');
     } else if (k === 'p') {
       setDocked((d) => !d);
     } else if (k === 'r') {
@@ -254,7 +263,7 @@ export function Board() {
       t.lp += r.poctNegLabPos;
       t.failed += r.firstFailed;
       t.still += r.stillInvalid;
-      t.waiting += openChecks(shared, m).length;
+      t.waiting += openSignals(shared, m).length;
       if (shared.approvals[r.month]) t.approved += 1;
     }
     return t;
@@ -263,26 +272,32 @@ export function Board() {
   const agreePct = sofar.cultured ? ((sofar.agree / sofar.cultured) * 100).toFixed(1) : null;
 
   const row = MONTHS[cur];
-  const curOpen = openChecks(shared, cur);
-  const curChecks = checksFor(row);
+  const real = realSignals(row);
+  const gone = artefacts(row);
+  const dec = decisionsFor(shared, cur);
+  const curOpen = openSignals(shared, cur);
   const approval = shared.approvals[row.month];
+  const headline =
+    real.length === 0
+      ? 'Nothing needs you this month'
+      : `${real.length} ${real.length === 1 ? 'thing needs' : 'things need'} you this month`;
   const status = approval
-    ? `Data-trust note approved for sharing by ${approval.by}`
-    : curOpen.length > 0
-      ? `${curOpen.length} ${curOpen.length === 1 ? 'check is' : 'checks are'} waiting for a person`
-      : curChecks.length > 0
-        ? 'Every check confirmed. The note is ready for a named person.'
-        : 'Nothing needs a person. The note is ready for a named person.';
+    ? `Approved for sharing by ${approval.by}`
+    : real.length === 0
+      ? 'The note is ready for a named person'
+      : curOpen.length > 0
+        ? `${curOpen.length} waiting for a decision`
+        : 'Every signal has a decision. The note is ready for a named person.';
 
   const lensNote = [
-    'One capsule is one test. Its two halves are two records of the same thing. The large, breathing capsules are waiting for a person.',
-    'Left half: the analyser’s own HL7 message. Right half: the clinic’s record. Pale doubles are messages that arrived twice; they fold into their original and count once.',
-    `Left half: the analyser. Right half: lab culture, where a sample had both. Coral is Strep A detected, mint is not detected. ${
+    'One capsule is one test. A glowing capsule is a signal: something that looks different from that clinic\u2019s or analyser\u2019s own usual. Each signal is checked twice before it reaches a person. A month turns mint when a named person approves its actions.',
+    'Checked automatically. Left half: the analyser\u2019s own HL7 message. Right half: the clinic\u2019s record. Pale doubles are messages that arrived twice; they are merged and counted once.',
+    `Checked automatically. Left half: the analyser. Right half: lab culture, where a sample had both. Coral is Strep A detected, grey is not detected. ${
       sofar.pl >= 5 && sofar.lp >= 5
         ? `${sofar.pl} analyser detected and lab did not, ${sofar.lp} lab detected and analyser did not. `
         : ''
     }This is agreement, not accuracy: lab culture is not perfect either.`,
-    'Left half: the first run. Right half: the repeat. Amber means no valid result. Amber on both halves went to the lab and stays out of positivity.',
+    'Checked automatically. Left half: the first run. Right half: the repeat. Amber means no valid result. Amber on both halves went to the lab and stays out of positivity.',
   ][lens];
 
   return (
@@ -301,20 +316,20 @@ export function Board() {
         <div className="b-title">
           <Mark size={30} />
           <h1>
-            Every result, checked twice. <em>Then a person says yes.</em>
+            Signal. Double check. <em>Act.</em>
           </h1>
         </div>
         <div className="lenses">
           <button className={lens === 0 ? 'on' : ''} onClick={() => setLens(0)}>
             <span>
-              <kbd>0</kbd> All three checks
+              <kbd>0</kbd> Signals
             </span>
-            <b>{revealed < 0 ? '0' : sofar.runs.toLocaleString('en-AU')}</b>
-            <i>analyser runs so far</i>
+            <b>{sofar.waiting} waiting</b>
+            <i>each against its own history · {sofar.runs.toLocaleString('en-AU')} analyser runs so far</i>
           </button>
           <button className={lens === 1 ? 'on' : ''} onClick={() => setLens(1)}>
             <span>
-              <kbd>1</kbd> Machine and record
+              <kbd>1</kbd> ✓ Machine, record
             </span>
             <b>
               {(sofar.runs + sofar.resent).toLocaleString('en-AU')} → {sofar.runs.toLocaleString('en-AU')}
@@ -323,7 +338,7 @@ export function Board() {
           </button>
           <button className={lens === 2 ? 'on' : ''} onClick={() => setLens(2)}>
             <span>
-              <kbd>2</kbd> Analyser and lab
+              <kbd>2</kbd> ✓ Analyser, lab
             </span>
             <b>{agreePct && sofar.cultured >= 5 ? `${agreePct}% agree` : 'agree'}</b>
             <i>
@@ -332,7 +347,7 @@ export function Board() {
           </button>
           <button className={lens === 3 ? 'on' : ''} onClick={() => setLens(3)}>
             <span>
-              <kbd>3</kbd> First run and repeat
+              <kbd>3</kbd> ✓ Run, repeat
             </span>
             <b>{count(sofar.failed)} repeated</b>
             <i>{count(sofar.still)} still no valid result, sent to lab</i>
@@ -340,7 +355,14 @@ export function Board() {
         </div>
         <div className="b-month">
           <div>
-            <h2>{revealed < 0 ? 'July 2023 to December 2025' : monthLabel(row.month)}</h2>
+            <h2>
+              {revealed < 0 ? 'July 2023 to December 2025' : (
+                <>
+                  <small>{monthLabel(row.month)}</small>
+                  {headline}
+                </>
+              )}
+            </h2>
             {revealed >= 0 && (
               <p className={approval ? 'ok' : curOpen.length ? 'hot' : 'ready'}>
                 {row.partial ? 'Part month. ' : ''}
@@ -366,7 +388,7 @@ export function Board() {
           const r = MONTHS[mk.m];
           const on = mk.m <= revealed;
           const ok = !!shared.approvals[r.month];
-          const wait = on ? openChecks(shared, mk.m).length : 0;
+          const wait = on ? openSignals(shared, mk.m).length : 0;
           const jan = r.month.endsWith('-01') || mk.m === 0;
           return (
             <button
@@ -390,32 +412,55 @@ export function Board() {
         })}
       </div>
 
+      {zoom && revealed >= 0 && (
+        <div className="sigs" key={row.month} style={{ left: dockW + 44, top: headBottom + 10 }}>
+          <div className="sigs-head">
+            <span>Signal</span>
+            <span>Double check</span>
+            <span>Act</span>
+          </div>
+          {real.map((sig, i) => (
+            <SignalCard key={sig.id} sig={sig} decision={dec[sig.id]} index={i} />
+          ))}
+          {gone.map((sig, i) => (
+            <SignalCard key={sig.id} sig={sig} index={real.length + i} />
+          ))}
+          {real.length + gone.length === 0 && (
+            <div className="sigs-none">
+              <Mark size={44} />
+              <b>No signal this month.</b>
+              <span>Every clinic and analyser is within its own usual. The automatic checks are on the phone.</span>
+            </div>
+          )}
+        </div>
+      )}
+
       <footer className="b-foot" style={{ left: dockW + 44 }}>
         <div className="b-log">
           {shared.log.slice(0, 2).map((e) => (
             <p key={e.at}>{e.text}</p>
           ))}
-          {shared.log.length === 0 && <p className="mute">No one has confirmed anything yet.</p>}
+          {shared.log.length === 0 && <p className="mute">No one has decided anything yet.</p>}
         </div>
         <div className="b-stats">
           <div className={sofar.waiting ? 'hot' : 'ok'}>
             <b>{sofar.waiting}</b>
-            <span>checks waiting for a person</span>
+            <span>signals waiting for a person</span>
           </div>
           <div>
             <b>
               {sofar.approved}/{Math.max(0, revealed + 1)}
             </b>
-            <span>monthly notes approved</span>
+            <span>months approved for sharing</span>
           </div>
         </div>
         <div className="b-keys">
           <span><kbd>Space</kbd> replay</span>
           <span><kbd>← →</kbd> month</span>
-          <span><kbd>D</kbd> March 2025</span>
+          <span><kbd>D</kbd> April 2025</span>
           <span><kbd>Z</kbd> {zoom ? 'back to the wall' : 'open month'}</span>
-          <span><kbd>0-3</kbd> checks</span>
-          <span><kbd>C</kbd> confirm</span>
+          <span><kbd>1-3</kbd> automatic checks</span>
+          <span><kbd>C</kbd> decide next</span>
           <span><kbd>R</kbd> reset</span>
           <small>{program.source} No real people.</small>
         </div>

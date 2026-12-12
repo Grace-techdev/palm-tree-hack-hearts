@@ -2,18 +2,35 @@
 // participant or sample identifiers reach the browser.
 import raw from './program.json';
 
+export interface SignalCheck {
+  q: string;
+  a: string;
+  /** true: the signal survives this check. false: this check explains it away. */
+  ok: boolean;
+}
+
+/** Something that may need a person, judged only against its own history. */
 export interface Signal {
-  device: string;
+  id: string;
+  kind: 'treatment' | 'quiet' | 'analyser' | 'poctgap';
+  community: string;
   clinic: string;
   region: string;
-  ratePct: number;
-  usualPct: number;
-  historyMonths: number;
+  /** false: the double check showed it is an artefact (for example a seasonal dip). */
+  real: boolean;
+  title: string;
+  why: string;
+  checks: [SignalCheck, SignalCheck];
+  verdict: string;
+  action: string;
+  short: string;
+  source: string;
 }
 
 export interface MonthRow {
   month: string;
   partial: boolean;
+  /** Analyser (PoCT) tests. */
   tests: number;
   runs: number;
   resent: number;
@@ -26,7 +43,10 @@ export interface MonthRow {
   poctPosLabNeg: number;
   poctNegLabPos: number;
   signals: Signal[];
-  outage: boolean;
+  /** All Strep A tests and positivity, by the same rules as the dashboard. */
+  allTests: number;
+  positivityPct: number | null;
+  duplicateVisits: number;
   /** [analyser result + lab result, first run failed, resent messages, count] */
   kinds: [string, number, number, number][];
 }
@@ -42,7 +62,7 @@ export interface Program {
 
 export const program = raw as unknown as Program;
 export const MONTHS = program.months;
-export const DEMO_MONTH = Math.max(0, MONTHS.findIndex((m) => m.month === '2025-03'));
+export const DEMO_MONTH = Math.max(0, MONTHS.findIndex((m) => m.month === '2025-04'));
 
 /** One capsule is one PoCT test. Drawn from counts, so it carries no identity. */
 export interface Capsule {

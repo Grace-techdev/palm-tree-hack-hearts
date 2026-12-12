@@ -28,16 +28,21 @@ const PY = 1.12;
 const GAP = 1.2;
 
 const col = (hex: string) => new THREE.Color(hex);
+// Colours follow the dashboard tokens (gowild/site/tokens.css).
 const PAL = {
-  calmL: col('#7f8dff'),
-  calmR: col('#a3aeff'),
-  message: col('#6fd6ff'),
-  record: col('#fff3dc'),
-  pos: col('#ff5a43'),
-  neg: col('#35e3b2'),
-  amber: col('#ffc42e'),
-  empty: col('#2c3ad6'),
-  quiet: col('#4a58ea'),
+  calmL: col('#4f5d78'),
+  calmR: col('#6d7b96'),
+  message: col('#7fb2ff'),
+  record: col('#f4efe6'),
+  pos: col('#ff8a73'),
+  neg: col('#9ba7b9'),
+  amber: col('#ffb547'),
+  empty: col('#1a2740'),
+  quiet: col('#33415c'),
+  sealL: col('#2bbf9a'),
+  sealR: col('#3ce3b8'),
+  signal: col('#ffb547'),
+  acted: col('#3ce3b8'),
 };
 
 interface Cap extends Capsule {
@@ -106,6 +111,8 @@ export class Wall {
   private focus: number | null = null;
   private lens: Lens = 0;
   private resolved: Resolved[] = [];
+  private approved: boolean[] = [];
+  private signals: { open: number; acted: number }[] = [];
   private cols = 3;
   private wallW = 1;
   private wallH = 1;
@@ -243,6 +250,19 @@ export class Wall {
     if (changed) this.retarget();
   }
 
+  /** How many signals each month holds: glowing while open, mint once acted on. */
+  setSignals(list: { open: number; acted: number }[]) {
+    this.signals = list.map((x) => ({ ...x }));
+    this.retarget();
+  }
+
+  /** Months whose note a named person has approved turn mint on the wall. */
+  setApproved(list: boolean[]) {
+    if (list.length === this.approved.length && list.every((v, i) => v === this.approved[i])) return;
+    this.approved = [...list];
+    this.retarget();
+  }
+
   /** A ripple through one month, when its note is approved. */
   pulse(m: number) {
     if (this.opts.still) return;
@@ -337,30 +357,31 @@ export class Wall {
     });
   }
 
-  private needs(c: Cap): 0 | 1 | 2 | 3 {
-    const r = this.resolved[c.m];
-    if (c.res !== 'X' && c.lab !== '-' && c.res !== c.lab) return r.lab ? 0 : 2;
-    if (c.res === 'X') return r.repeat ? 0 : 3;
-    if (c.ghost > 0) return r.resent ? 0 : 1;
+  /** The top capsules of a month stand for its signals: 1 open, 2 acted on, 0 none. */
+  private signalState(c: Cap): 0 | 1 | 2 {
+    const sg = this.signals[c.m];
+    if (!sg) return 0;
+    const rank = this.byMonth[c.m].length - 1 - c.k;
+    if (rank < sg.open) return 1;
+    if (rank < sg.open + sg.acted) return 2;
     return 0;
   }
 
   private paint(c: Cap, i: number) {
-    let L = PAL.calmL;
-    let R = PAL.calmR;
+    const sealed = this.approved[c.m];
+    let L = sealed ? PAL.sealL : PAL.calmL;
+    let R = sealed ? PAL.sealR : PAL.calmR;
     const split = c.res !== 'X' && c.lab !== '-' && c.res !== c.lab;
     const resCol = c.res === 'P' ? PAL.pos : c.res === 'N' ? PAL.neg : PAL.amber;
     const labCol = c.lab === 'P' ? PAL.pos : PAL.neg;
     if (this.lens === 0) {
-      if (split) {
-        L = resCol;
-        R = labCol;
-      } else if (c.res === 'X') {
-        L = PAL.amber;
-        R = PAL.amber;
-      } else if (c.rep) {
-        L = PAL.amber;
-        R = PAL.calmR;
+      const st = this.signalState(c);
+      if (st === 1) {
+        L = PAL.signal;
+        R = PAL.signal;
+      } else if (st === 2) {
+        L = PAL.acted;
+        R = PAL.record;
       }
     } else if (this.lens === 1) {
       L = PAL.message;
@@ -382,7 +403,7 @@ export class Wall {
         R = PAL.quiet;
       }
     }
-    const dim = this.focus !== null && this.focus !== c.m ? 0.2 : 1;
+    const dim = this.focus !== null ? (this.focus === c.m ? 0.55 : 0.22) : 1;
     this.left.setColorAt(i, this.tmp.copy(L).multiplyScalar(dim));
     this.right.setColorAt(i, this.tmp.copy(R).multiplyScalar(dim));
   }
@@ -394,15 +415,17 @@ export class Wall {
       const c = this.caps[i];
       const shown = c.m <= this.revealed;
       const focused = this.focus === c.m;
-      const need = shown ? this.needs(c) : 0;
+      const st = shown && this.lens === 0 ? this.signalState(c) : 0;
       const split = c.res !== 'X' && c.lab !== '-' && c.res !== c.lab;
-      const lensHit = need !== 0 && (this.lens === 0 || this.lens === need);
-      c.hot = lensHit && (this.focus === null || focused);
-      c.tx = focused ? c.fx : c.wx;
-      c.ty = focused ? c.fy : c.wy;
-      c.tz = focused ? (c.hot ? 9 : 6) : c.hot ? 2.5 : 0;
-      c.ts = !shown ? 0 : focused ? (c.hot ? c.fs * 1.18 : c.fs) : c.hot ? 2.3 : 1;
-      c.tg = split && (this.lens === 0 || this.lens === 2) ? (need ? 0.62 : 0.2) : 0;
+      c.hot = st === 1 && (this.focus === null || focused);
+      // A signal capsule stands proud of the wall, stacked above its month.
+      const rank = this.byMonth[c.m].length - 1 - c.k;
+      const lift = st ? (rank + 1) * 3.4 + 1.2 : 0;
+      c.tx = st ? c.m * (this.cols * PX + GAP) + (this.cols * PX) / 2 : c.wx;
+      c.ty = st ? Math.ceil(this.byMonth[c.m].length / this.cols) * PY + lift : c.wy;
+      c.tz = st ? 3 : 0;
+      c.ts = !shown ? 0 : st === 1 ? 2.9 : st === 2 ? 2.4 : 1;
+      c.tg = st === 1 ? 0.5 : split && this.lens === 2 ? 0.5 : 0;
       if (c.hot) this.hot.push(i);
       this.paint(c, i);
       if (still && !c.drop) {
@@ -419,7 +442,7 @@ export class Wall {
     if (this.left.instanceColor) this.left.instanceColor.needsUpdate = true;
     if (this.right.instanceColor) this.right.instanceColor.needsUpdate = true;
     if (still) {
-      for (const g of this.ghosts) g.p = this.resolved[this.caps[g.cap].m].resent ? 1 : 0;
+      for (const g of this.ghosts) g.p = this.lens === 1 ? 0 : 1;
       this.writeGhosts();
       this.flush();
       if (this.opts.still) this.renderer.render(this.scene, this.camera);
@@ -443,7 +466,7 @@ export class Wall {
   }
 
   private writeGhosts() {
-    const show = this.lens === 0 || this.lens === 1;
+    const show = this.lens === 1;
     this.ghosts.forEach((g, gi) => {
       const c = this.caps[g.cap];
       const fade = 1 - g.p;
@@ -514,7 +537,8 @@ export class Wall {
       this.write(i, 1 + 0.16 * Math.sin(this.t * 4.2 + c.phase));
     }
     for (const g of this.ghosts) {
-      const target = this.resolved[this.caps[g.cap].m].resent ? 1 : 0;
+      // Resent messages are merged automatically; lens 1 shows them before the merge.
+      const target = this.lens === 1 ? 0 : 1;
       g.p += (target - g.p) * (1 - Math.exp(-dt * 5));
     }
     this.writeGhosts();
