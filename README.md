@@ -41,9 +41,13 @@ For a **remote clinic manager**, or the health team at an **Aboriginal Community
 - A test's result is the repeat result if there was a repeat.
 - 30 tests never gave a valid analyser result. For those, we used lab culture.
 - We group by clinic **local** time: 12% of results change date in UTC.
+- Time to result and time to treatment are shown as **two separate measures**. The analyser result takes about 41 minutes, but 29% of treated analyser positives still waited a day or more for treatment, so the remaining gap is the treatment step, not the test.
 
 **Threw out or flagged:**
 - 39 resent duplicate HL7 messages, counted once.
+- The later visit of 8 same-day duplicate visits, left out of every count.
+- 90 follow-ups marked done whose comment says the person moved or could not be found: follow-up is reported both as recorded and without them.
+- Counts of 1 to 4 for a single community, shown as "fewer than 5" so no one can be recognised.
 - Rates on fewer than 5 tests, which are hidden.
 - December 2025, which is a part month.
 - WA's 2015 ARF jump, which is notification starting, not disease.
@@ -58,9 +62,12 @@ For a **remote clinic manager**, or the health team at an **Aboriginal Community
 
 **Would not claim:**
 - **That the analyser reduced rheumatic fever.** There were 391 ARF episodes in the year before and 417 in the year after. Against the comparison group, that fits anything from a 28% fall to a 42% rise.
+- That the lab's time to treatment is a pure wait for the result: 731 of 2,043 treated lab positives were treated on symptoms before the culture could have been back.
 - That any community is better or worse than another. Nothing is ranked: each community is compared only with its own past.
 - That a quiet spell means fewer infections. It may mean fewer visits, or data not arriving.
 - Nothing here is about an individual, and nothing diagnoses or triages anyone.
+
+Our full data review (17 traps, each with the decision we made) is in [`docs/data-quality.md`](docs/data-quality.md).
 
 ### Demo link
 

@@ -18,6 +18,19 @@ python -m http.server 8765 --directory docs
 
 Then open http://localhost:8765. You can also open `namashworks/docs/index.html` straight from disk: it needs no server, no internet and no libraries. The built `docs/data/*.js` files are committed, so the page works without running the pipelines. Needs `pandas` and `scipy`.
 
+## Changes on this branch (`grace/pulse-enhance`)
+
+Built on top of the dashboard above, using the team's data review in [`../docs/data-quality.md`](../docs/data-quality.md). Same pipeline, same wording style, small changes:
+
+- **Duplicate visits left out.** `build_metrics.py` and `build_silver.py` leave out the later visit of 8 same-day duplicate pairs (`data/clean/gas_visits.csv`, `exclude_from_counts`). Headline figures are unchanged: 2025 still shows 3,732 tests, 44% positive, 0.7 days, 68% same day; Silver still shows 3.23 to 0.45 days and 35% to 71% (the "before" group is now 1,753 positives instead of 1,755).
+- **Time to result shown apart from time to treatment.** New tile "Time from swab to result" (analyser about 41 minutes, lab about 3.5 days). The read-out says what share of analyser positives were still treated a day or more later (29% overall), and warns that many lab positives were treated on symptoms before the culture could have been back (731 of 2,043), so lab treatment time is not simply a wait for a result.
+- **Follow-up with and without contradicting records.** "Things to check" and the trust tab report follow-up marked done both as recorded (2,696) and without the 90 whose comment says the person moved or could not be found (2,606).
+- **Small cells.** For a single community, counts of 1 to 4 show as "fewer than 5" in the read-out, table, tooltips, Write-up facts and printout.
+- **Demo path.** The first screen opens with one headline finding and a button to the evidence. Tabs are numbered and labelled Bronze, Silver and Gold, with a "Next" button at the foot of each view. Slightly larger small text for a projector, a stronger synthetic-data badge and a visible "Who says yes" line on the read-out.
+- **Write-up still checks green.** Every new number in the read-out is also a fact in the Write-up, so "Use our plain-English draft" still has no red numbers.
+
+The 30 tests with no valid analyser result keep the lab culture result, as before (all 30 had one).
+
 ## Who it is for, and what they do with it
 
 A **clinic manager** (or the health team at an Aboriginal Community Controlled Health Organisation) picks their community or region and a period, and sees:
