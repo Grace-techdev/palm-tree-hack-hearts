@@ -1,0 +1,395 @@
+{
+ "synthetic": true,
+ "month": "2025-11",
+ "month_label": "November 2025",
+ "rule": "Visits in the month and the two before it, against the same three months in the other years, same community only. Much more: at least 1.5 times the usual and 5 or more extra visits.",
+ "communities": [
+  {
+   "id": "C022",
+   "name": "Banksia Beach",
+   "clinic": "Banksia Beach Health Centre",
+   "poct": true,
+   "level": "more",
+   "times_usual": 1.3,
+   "months_in_a_row": 1
+  },
+  {
+   "id": "C024",
+   "name": "Barra Valley",
+   "clinic": "Barra Valley Clinic",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 0.9,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C005",
+   "name": "Billabong Point",
+   "clinic": "Billabong Point Health Centre",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 1.0,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C003",
+   "name": "Bloodwood Valley",
+   "clinic": "Bloodwood Valley Clinic",
+   "poct": false,
+   "level": "usual",
+   "times_usual": 1.0,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C010",
+   "name": "Bluebush Ridge",
+   "clinic": "Bluebush Ridge Health Centre",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 1.3,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C001",
+   "name": "Boab Hill",
+   "clinic": "Boab Hill Clinic",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 1.0,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C037",
+   "name": "Boab Plains",
+   "clinic": "Boab Plains Clinic",
+   "poct": true,
+   "level": "more",
+   "times_usual": 1.4,
+   "months_in_a_row": 1
+  },
+  {
+   "id": "C040",
+   "name": "Brolga Valley",
+   "clinic": "Brolga Valley Clinic",
+   "poct": true,
+   "level": "more",
+   "times_usual": 1.5,
+   "months_in_a_row": 2
+  },
+  {
+   "id": "C034",
+   "name": "Brolga Well",
+   "clinic": "Brolga Well Clinic",
+   "poct": false,
+   "level": "less",
+   "times_usual": 0.5,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C013",
+   "name": "Coolibah Springs",
+   "clinic": "Coolibah Springs Clinic",
+   "poct": false,
+   "level": "usual",
+   "times_usual": 1.0,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C014",
+   "name": "Desert Oak Well",
+   "clinic": "Desert Oak Well Health Centre",
+   "poct": true,
+   "level": "less",
+   "times_usual": 0.5,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C018",
+   "name": "Dingo Waters",
+   "clinic": "Dingo Waters Health Centre",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 0.9,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C023",
+   "name": "Emu Flat",
+   "clinic": "Emu Flat Health Centre",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 0.8,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C011",
+   "name": "Ghost Gum Creek",
+   "clinic": "Ghost Gum Creek Health Centre",
+   "poct": false,
+   "level": "more",
+   "times_usual": 1.5,
+   "months_in_a_row": 3
+  },
+  {
+   "id": "C050",
+   "name": "Ghost Gum Lagoon",
+   "clinic": "Ghost Gum Lagoon Health Centre",
+   "poct": true,
+   "level": "much_more",
+   "times_usual": 1.7,
+   "months_in_a_row": 4
+  },
+  {
+   "id": "C006",
+   "name": "Grevillea Bay",
+   "clinic": "Grevillea Bay Clinic",
+   "poct": true,
+   "level": "more",
+   "times_usual": 1.3,
+   "months_in_a_row": 1
+  },
+  {
+   "id": "C026",
+   "name": "Grevillea Lagoon",
+   "clinic": "Grevillea Lagoon Health Centre",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 1.2,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C057",
+   "name": "Grevillea Point",
+   "clinic": "Grevillea Point Clinic",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 1.1,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C016",
+   "name": "Jabiru Point",
+   "clinic": "Jabiru Point Clinic",
+   "poct": true,
+   "level": "less",
+   "times_usual": 0.5,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C048",
+   "name": "Lily Station",
+   "clinic": "Lily Station Health Centre",
+   "poct": true,
+   "level": "more",
+   "times_usual": 2.0,
+   "months_in_a_row": 1
+  },
+  {
+   "id": "C021",
+   "name": "Mangrove Gorge",
+   "clinic": "Mangrove Gorge Health Centre",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 1.1,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C012",
+   "name": "Mangrove Rocks",
+   "clinic": "Mangrove Rocks Health Centre",
+   "poct": false,
+   "level": "usual",
+   "times_usual": 0.9,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C028",
+   "name": "Mangrove Station",
+   "clinic": "Mangrove Station Health Centre",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 0.9,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C039",
+   "name": "Pandanus Flat",
+   "clinic": "Pandanus Flat Clinic",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 0.7,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C009",
+   "name": "Pandanus Plains",
+   "clinic": "Pandanus Plains Health Centre",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 0.9,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C025",
+   "name": "Paperbark Plains",
+   "clinic": "Paperbark Plains Health Centre",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 1.0,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C020",
+   "name": "Paperbark Point",
+   "clinic": "Paperbark Point Health Centre",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 0.8,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C002",
+   "name": "Quandong Bay",
+   "clinic": "Quandong Bay Health Centre",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 0.8,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C036",
+   "name": "Quandong Station",
+   "clinic": "Quandong Station Health Centre",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 0.7,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C038",
+   "name": "Red Gum Beach",
+   "clinic": "Red Gum Beach Health Centre",
+   "poct": true,
+   "level": "more",
+   "times_usual": 1.4,
+   "months_in_a_row": 2
+  },
+  {
+   "id": "C047",
+   "name": "Red Gum Hill",
+   "clinic": "Red Gum Hill Health Centre",
+   "poct": true,
+   "level": "less",
+   "times_usual": 0.7,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C035",
+   "name": "Red Gum Island",
+   "clinic": "Red Gum Island Clinic",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 0.8,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C019",
+   "name": "Red Gum Lagoon",
+   "clinic": "Red Gum Lagoon Clinic",
+   "poct": true,
+   "level": "more",
+   "times_usual": 1.3,
+   "months_in_a_row": 1
+  },
+  {
+   "id": "C056",
+   "name": "Saltwater Island",
+   "clinic": "Saltwater Island Health Centre",
+   "poct": true,
+   "level": "less",
+   "times_usual": 0.5,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C027",
+   "name": "Sandy Beach",
+   "clinic": "Sandy Beach Health Centre",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 0.8,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C055",
+   "name": "Sandy Valley",
+   "clinic": "Sandy Valley Health Centre",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 0.7,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C004",
+   "name": "Spinifex Beach",
+   "clinic": "Spinifex Beach Clinic",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 1.0,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C017",
+   "name": "Spinifex Springs",
+   "clinic": "Spinifex Springs Clinic",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 1.0,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C049",
+   "name": "Stony Beach",
+   "clinic": "Stony Beach Clinic",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 1.0,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C008",
+   "name": "Stony Plains",
+   "clinic": "Stony Plains Health Centre",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 0.8,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C015",
+   "name": "Stony Waters",
+   "clinic": "Stony Waters Clinic",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 1.3,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C029",
+   "name": "Tamarind Beach",
+   "clinic": "Tamarind Beach Clinic",
+   "poct": true,
+   "level": "usual",
+   "times_usual": 1.3,
+   "months_in_a_row": 0
+  },
+  {
+   "id": "C007",
+   "name": "Wallaby Valley",
+   "clinic": "Wallaby Valley Clinic",
+   "poct": true,
+   "level": "less",
+   "times_usual": 0.3,
+   "months_in_a_row": 0
+  }
+ ]
+}

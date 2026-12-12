@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Our Community · Strep A Connect</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="stage">
+    <aside class="stage-note" aria-hidden="true">
+      <p class="stage-kicker">Strep A Connect · for families</p>
+      <h1 class="stage-title">Our Community</h1>
+      <p class="stage-text">For parents and families. A plain-words update from their own clinic, so children come in early.</p>
+      <ul class="stage-list">
+        <li>Each update is shared by the clinic</li>
+        <li>Compared only with the community's own usual</li>
+        <li>No names, no small numbers, no diagnosis</li>
+      </ul>
+      <p class="stage-synth">Synthetic data · Hack for Hearts 2026</p>
+    </aside>
+
+    <div class="phone" id="phone">
+      <div class="synth-bar">Synthetic data · demo only</div>
+      <header class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 20s-7-4.500-7-10a4 4 0 0 1 7-2.500A4 4 0 0 1 19 10c0 5.500-7 10-7 10z"/></svg>
+        </div>
+        <div>
+          <div class="brand-name">Strep A Connect</div>
+          <div class="brand-sub">Our Community</div>
+        </div>
+      </header>
+      <main class="screen" id="screen" tabindex="-1"></main>
+      <nav class="tabs" id="tabs" hidden>
+        <button data-tab="month" class="tab">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+          <span>This month</span>
+        </button>
+        <button data-tab="look" class="tab">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>
+          <span>Look out for</span>
+        </button>
+        <button data-tab="clinic" class="tab">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4z"/><path d="M12 11v6M9 14h6"/></svg>
+          <span>Clinic</span>
+        </button>
+      </nav>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <!-- The family alert call module (alerts/) mounts its incoming-call screen here. -->
+      <div class="alert-mount" id="alert-mount"></div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script type="module">
+    // Family alert call. alerts-client/ is a copy of alerts/client/ (this app is served with community/ as the
+    // web root); the relay on port 5199 is the fallback. If neither loads, the app simply runs without calls.
+    const sources = ["./alerts-client/autowire.js", location.protocol + "//" + location.hostname + ":5199/alerts/client/autowire.js"];
+    for (const src of sources) { try { await import(src); break; } catch (err) { /* try the next one */ } }
+  </script>
+</body>
+</html>
