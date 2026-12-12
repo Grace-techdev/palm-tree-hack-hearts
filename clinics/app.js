@@ -260,9 +260,38 @@
         <div class="call-row"><label>Approved by<input type="text" name="by" placeholder="Your name and role" required></label>
         <button class="btn primary" type="submit">Approve and call families</button></div>
       </form>
+      <p class="call-listen" data-call-listen></p>
       ${callNote ? `<p class="call-note ${callNote.ok ? "ok" : "bad"}" role="status">${esc(callNote.text)}</p>` : ""}
     </div>`;
   }
+  // Say, before anyone presses the button, whether a family phone is listening for this community.
+  // A call only rings phones that chose the same community, so a mismatch is the usual reason nothing rings.
+  async function refreshListeners() {
+    const el = document.querySelector("[data-call-listen]");
+    if (!el || !state.me) return;
+    const me = byId[state.me];
+    for (const base of [location.origin, location.protocol + "//" + location.hostname + ":5199"]) {
+      try {
+        const h = await (await fetch(base + "/alerts/health")).json();
+        const by = h.listeners || {}, here = by[me.id] || 0;
+        const others = Object.keys(by).filter((id) => id !== me.id && id !== "*" && byId[id]).map((id) => byId[id]);
+        const now = document.querySelector("[data-call-listen]");
+        if (!now) return;
+        now.className = "call-listen " + (here ? "ok" : "warn");
+        const sig = me.id + "|" + here + "|" + others.map((o) => o.id).join(",");
+        if (now.dataset.sig === sig) return;                     // nothing changed: leave the buttons alone
+        now.dataset.sig = sig;
+        now.innerHTML = here
+          ? `${here} family phone${here === 1 ? " is" : "s are"} listening for ${esc(me.community)}. It will ring when you approve.`
+          : `No family phone is listening for ${esc(me.community)}, so nothing will ring. ` +
+            (others.length
+              ? `The family app that is open is set to ${others.map((o) => esc(o.community)).join(", ")}. ` + others.map((o) => `<button type="button" class="btn small" data-act="pick" data-id="${o.id}">Switch to ${esc(o.clinic)}</button>`).join(" ")
+              : "Open the family app, choose this community and tap Yes, call me.");
+        return;
+      } catch (err) { /* no alert server at this address */ }
+    }
+  }
+  setInterval(refreshListeners, 4000);
   async function sendCall(message, by) {
     const me = byId[state.me];
     const alert = { communityId: me.id, communityName: me.community, clinicName: me.clinic, level: at(me, "status") === "busier" ? "much_more" : "more", message, approvedBy: by };
@@ -502,6 +531,7 @@
     app.innerHTML = `<div class="wrap">${top}${body}
       <footer class="foot"><span class="synthetic">Synthetic data</span><span>Hack for Hearts 2026 demo. Not real clinics or patients. Requests, offers and sharing settings are kept in this browser only.</span><span class="spacer"></span>${state.me ? `<button class="btn small ghost" data-act="reset">Reset demo</button>` : ""}</footer></div>`;
     syncMap();
+    refreshListeners();
   }
 
   /* ---------- events ---------- */

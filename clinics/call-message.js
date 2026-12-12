@@ -20,9 +20,12 @@
       .sort(function (a, b) { return km(me, a) - km(me, b); });
     return ok[0] || me;
   }
+  // Spoken distance set by hand for the demo, where the team wants a different figure from the one the
+  // (invented) map coordinates give. Key: "from clinic > suggested clinic". Everything else is measured.
+  var SPOKEN_KM = { "C022>C021": 10 };   // Banksia Beach -> Mangrove Gorge: the coordinates give about 40
   function build(D, meId, month, win) {
     var me = D.clinics.filter(function (c) { return c.id === meId; })[0], to = suggest(D, meId, month, win), busy = status(me, month, win) === "busier";
-    var where = to.id === me.id ? me.clinic + " has room this month" : to.clinic + ", about " + Math.round(km(me, to) / 5) * 5 + " kilometres away, has room this month";
+    var where = to.id === me.id ? me.clinic + " has room this month" : to.clinic + ", about " + (SPOKEN_KM[me.id + ">" + to.id] || Math.round(km(me, to) / 5) * 5) + " kilometres away, has room this month";
     var text = "Hello. This is " + me.clinic + " with a message for families in " + me.community + ". " +
       (busy ? "More people than usual are coming in with skin sores and sore throats. " : "Skin sores and sore throats are going around. ") +
       "These can be Strep A, which spreads from person to person. If your child has skin sores or a sore throat, please get them checked soon. " +

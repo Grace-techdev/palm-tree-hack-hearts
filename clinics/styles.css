@@ -191,3 +191,8 @@ table.fu td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertica
 table.fu td small { display: block; color: var(--secondary); font-size: 13px; }
 table.fu tr.wait td:first-child { box-shadow: inset 3px 0 0 var(--busier); }
 table.fu .chip { margin-left: 6px; }
+
+.call-listen { margin-top: 12px; font-size: 14px; font-weight: 600; }
+.call-listen:empty { display: none; }
+.call-listen.ok { color: var(--teal); }
+.call-listen.warn { color: #9C4625; background: #F8E9E1; padding: 10px 14px; border-radius: 12px; }
