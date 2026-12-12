@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Call families: clinic alert trigger</title>
+  <style>
+    :root {
+      --ink: #0a1120; --ink-2: #0f1a2e; --paper: #f4efe6; --paper-2: #e9e1d3; --card: #fffaf1;
+      --text: #1c1a17; --muted: #6b6358; --rule: #b9b0a1; --analyser: #3ce3b8; --lab: #ffb547;
+      --d12: #ff8a73; --approved: #13795b; --danger: #c2362b;
+      --display: "Avenir Next Condensed", "Avenir Next", "Futura", "Helvetica Neue", Arial, sans-serif;
+      --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body { font-family: var(--sans); font-size: 17px; line-height: 1.45; color: var(--text); background: var(--paper); -webkit-font-smoothing: antialiased; }
+    button, input, textarea { font: inherit; color: inherit; }
+    h1, h2, h3, p { margin: 0; }
+    header { background: var(--ink); color: var(--paper); padding: 18px 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+    header .kicker { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--analyser); }
+    header h1 { font-family: var(--display); font-size: 30px; line-height: 1.1; }
+    header .grow { flex: 1 1 320px; }
+    .pill { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(244,239,230,.35); white-space: nowrap; }
+    .pill i { width: 9px; height: 9px; border-radius: 50%; background: var(--rule); }
+    .pill.on i { background: var(--analyser); box-shadow: 0 0 0 4px rgba(60,227,184,.2); }
+    main { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 24px; padding: 24px 28px 40px; max-width: 1240px; margin: 0 auto; }
+    @media (max-width: 820px) { main { grid-template-columns: 1fr; padding: 16px; } }
+    .card { background: var(--card); border: 1px solid var(--paper-2); border-radius: 18px; padding: 20px; }
+    .card + .card { margin-top: 18px; }
+    h2 { font-family: var(--display); font-size: 22px; }
+    .small { font-size: 14px; color: var(--muted); }
+    .search { width: 100%; margin: 12px 0 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--rule); background: #fff; }
+    .list { max-height: 62vh; overflow: auto; margin: 0 -8px; }
+    .group { margin: 12px 8px 4px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+    .item { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 0; background: none; border-radius: 12px; text-align: left; cursor: pointer; }
+    .item:hover { background: var(--paper-2); }
+    .item[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+    .item span.sub { display: block; font-size: 13px; opacity: .7; }
+    .badge { flex: none; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--paper-2); color: var(--text); }
+    .badge.much_more { background: var(--d12); }
+    .badge.more { background: var(--lab); }
+    .badge.less { background: #bfeee0; }
+    .step { display: flex; align-items: baseline; gap: 10px; margin-top: 22px; }
+    .step:first-of-type { margin-top: 0; }
+    .step b { flex: none; width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--ink); color: var(--paper); font-size: 14px; }
+    .place { font-family: var(--display); font-size: 34px; line-height: 1.1; margin-top: 6px; }
+    .why { margin-top: 8px; }
+    textarea { width: 100%; min-height: 150px; margin-top: 10px; padding: 14px; border-radius: 12px; border: 1px solid var(--rule); background: #fff; font-size: 18px; line-height: 1.45; resize: vertical; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+    .link { background: none; border: 0; padding: 0; color: var(--approved); text-decoration: underline; cursor: pointer; font-size: 14px; }
+    input.name { width: 100%; max-width: 420px; margin-top: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--rule); background: #fff; font-size: 18px; }
+    .call { margin-top: 22px; width: 100%; min-height: 64px; border: 0; border-radius: 16px; background: var(--approved); color: #fff; font-size: 21px; font-weight: 700; cursor: pointer; }
+    .call:disabled { background: var(--rule); cursor: not-allowed; }
+    .listening { margin-top: 14px; font-size: 16px; }
+    .listening strong { font-variant-numeric: tabular-nums; }
+    .result { margin-top: 16px; padding: 14px 16px; border-radius: 12px; background: #dff5ea; border: 1px solid #9fd9bf; }
+    .result.error { background: #fde6e2; border-color: #f0a79d; }
+    .log { margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+    .log li { padding: 6px 0; border-top: 1px solid var(--paper-2); }
+    .phone-link { word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
+    :focus-visible { outline: 3px solid var(--lab); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="grow">
+      <p class="kicker">Palm Tree platform · clinic side</p>
+      <h1>Call families when something serious is happening</h1>
+    </div>
+    <span class="pill" id="relay"><i></i><span id="relay-text">Looking for the relay…</span></span>
+    <span class="pill">Synthetic data · demo call</span>
+  </header>
+
+  <main>
+    <aside>
+      <div class="card">
+        <h2>Choose a community</h2>
+        <p class="small" id="month-note">Compared with each community's own usual for this time of year.</p>
+        <input class="search" id="search" type="search" placeholder="Type a name" aria-label="Search communities" autocomplete="off">
+        <div class="list" id="list"></div>
+      </div>
+    </aside>
+
+    <section>
+      <div class="card" id="panel" hidden>
+        <div class="step"><b>1</b><h2>Community</h2></div>
+        <p class="place" id="place"></p>
+        <p class="why" id="why"></p>
+
+        <div class="step"><b>2</b><h2>What families will hear</h2></div>
+        <textarea id="message" aria-label="Alert message" maxlength="600"></textarea>
+        <div class="row">
+          <span class="small">Plain words, no diagnosis. Read aloud on the call and shown as text.</span>
+          <button class="link" id="reset" type="button">Use the suggested words</button>
+        </div>
+
+        <div class="step"><b>3</b><h2>Who approves this call</h2></div>
+        <p class="small">A named clinic person must approve before any family is called.</p>
+        <input class="name" id="approver" type="text" placeholder="Your name and role, e.g. Maya Jones, clinic nurse" aria-label="Approved by" autocomplete="off" maxlength="80">
+
+        <p class="listening" id="listening"></p>
+        <button class="call" id="call" type="button" disabled>Call families</button>
+        <div class="result" id="result" role="status" aria-live="polite" hidden></div>
+      </div>
+
+      <div class="card" id="empty">
+        <h2>Pick a community on the left</h2>
+        <p class="small">The suggested words appear here. Nothing is sent until a named person approves.</p>
+      </div>
+
+      <div class="card">
+        <h2>Calls sent in this session</h2>
+        <ul class="log" id="log"><li>None yet.</li></ul>
+      </div>
+
+      <div class="card" id="phone-card" hidden>
+        <h2>Ring a real phone</h2>
+        <p class="small">On the same wifi, open the parents app on the phone, choose the community and turn on calls:</p>
+        <p class="phone-link" id="phone-link"></p>
+      </div>
+    </section>
+  </main>
+
+  <script src="hotspots.js"></script>
+  <script type="module">
+    import { triggerAlert, defaultMessage, relayStatus } from "../client/family-alerts.js";
+
+    const DATA = window.PALM_TREE_HOTSPOTS || { communities: [], month_label: "" };
+    const LEVELS = {
+      much_more: { label: "Much more than usual", group: "Much more than usual this month" },
+      more: { label: "More than usual", group: "More than usual" },
+      usual: { label: "About usual", group: "About usual" },
+      less: { label: "Less than usual", group: "Less than usual" }
+    };
+    const ORDER = ["much_more", "more", "usual", "less"];
+    const $ = (id) => document.getElementById(id);
+    let selected = null;
+    let status = null;
+    let sending = false;
+
+    $("month-note").textContent = (DATA.month_label ? DATA.month_label + ". " : "") +
+      "Compared with each community's own usual for this time of year.";
+
+    function words(n) { return ["no", "one", "two", "three", "four", "five", "six"][n] || String(n); }
+
+    function why(c) {
+      if (c.level === "much_more" || c.level === "more") {
+        let s = "Strep A visits are " + (c.times_usual ? "about " + c.times_usual + " times" : "above") +
+          " the usual for this time of year";
+        if (c.months_in_a_row > 1) { s += ", " + words(c.months_in_a_row) + " months in a row"; }
+        return s + ". " + c.clinic + ".";
+      }
+      return "Strep A visits are " + (c.level === "less" ? "below" : "about") +
+        " the usual for this time of year. You can still send a call if something serious is happening. " + c.clinic + ".";
+    }
+
+    function renderList() {
+      const q = $("search").value.trim().toLowerCase();
+      const list = $("list");
+      list.textContent = "";
+      let shown = 0;
+      for (const level of ORDER) {
+        const rows = DATA.communities.filter((c) => c.level === level && (!q || c.name.toLowerCase().includes(q)));
+        if (!rows.length) { continue; }
+        const head = document.createElement("p");
+        head.className = "group";
+        head.textContent = LEVELS[level].group;
+        list.append(head);
+        for (const c of rows) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "item";
+          b.setAttribute("aria-pressed", String(selected && selected.id === c.id));
+          const left = document.createElement("span");
+          left.textContent = c.name;
+          const sub = document.createElement("span");
+          sub.className = "sub";
+          sub.textContent = c.clinic;
+          left.append(sub);
+          const badge = document.createElement("span");
+          badge.className = "badge " + c.level;
+          badge.textContent = LEVELS[level].label;
+          b.append(left, badge);
+          b.addEventListener("click", () => choose(c));
+          list.append(b);
+          shown += 1;
+        }
+      }
+      if (!shown) {
+        const none = document.createElement("p");
+        none.className = "small";
+        none.style.margin = "12px 8px";
+        none.textContent = "No community with that name.";
+        list.append(none);
+      }
+    }
+
+    function suggested(c) {
+      return defaultMessage({ clinicName: c.clinic, communityName: c.name, poct: c.poct });
+    }
+
+    function choose(c) {
+      selected = c;
+      $("panel").hidden = false;
+      $("empty").hidden = true;
+      $("place").textContent = c.name;
+      $("why").textContent = why(c);
+      $("message").value = suggested(c);
+      $("result").hidden = true;
+      renderList();
+      refresh();
+    }
+
+    function refresh() {
+      const on = !!status;
+      $("relay").classList.toggle("on", on);
+      $("relay-text").textContent = on
+        ? "Relay on · " + status.total + (status.total === 1 ? " phone" : " phones") + " listening"
+        : "No relay: rings other tabs in this browser only";
+      if (!selected) { return; }
+      const n = on ? (status.listeners[selected.id] || 0) : null;
+      $("listening").innerHTML = "";
+      const line = $("listening");
+      if (n == null) {
+        line.textContent = "Phones with this page's browser open on the parents app will ring.";
+      } else {
+        const strong = document.createElement("strong");
+        strong.textContent = n + (n === 1 ? " phone has" : " phones have");
+        line.append(strong, " calls turned on for " + selected.name + " right now.");
+      }
+      const ready = $("approver").value.trim().length > 1 && $("message").value.trim().length > 0 && !sending;
+      $("call").disabled = !ready;
+      $("call").textContent = sending ? "Calling…" : "Call families in " + selected.name;
+      const card = $("phone-card");
+      if (on && status.lanUrls.length) {
+        card.hidden = false;
+        $("phone-link").textContent = status.lanUrls[0] + "/community/#" + selected.id;
+      } else {
+        card.hidden = true;
+      }
+    }
+
+    async function poll() {
+      status = await relayStatus();
+      refresh();
+    }
+
+    function addLog(text) {
+      const log = $("log");
+      if (log.firstElementChild && log.firstElementChild.textContent === "None yet.") { log.textContent = ""; }
+      const li = document.createElement("li");
+      li.textContent = text;
+      log.prepend(li);
+    }
+
+    async function send() {
+      if (!selected || sending) { return; }
+      sending = true;
+      refresh();
+      const box = $("result");
+      try {
+        const out = await triggerAlert({
+          communityId: selected.id,
+          communityName: selected.name,
+          clinicName: selected.clinic,
+          level: selected.level,
+          message: $("message").value,
+          approvedBy: $("approver").value
+        });
+        const time = new Date(out.alert.sentAt).toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" });
+        const reach = out.via === "relay"
+          ? "Rang " + out.listeners + (out.listeners === 1 ? " phone" : " phones") + " in " + selected.name
+          : "Sent to open tabs in this browser (no relay running) for " + selected.name;
+        box.className = "result";
+        box.textContent = reach + " at " + time + ". Approved by " + out.alert.approvedBy + ".";
+        addLog(time + " · " + selected.name + " · approved by " + out.alert.approvedBy + " · " +
+          (out.via === "relay" ? out.listeners + " phone(s) rang" : "browser tabs only"));
+      } catch (err) {
+        box.className = "result error";
+        box.textContent = err.message || "The call could not be sent.";
+      }
+      box.hidden = false;
+      sending = false;
+      refresh();
+      poll();
+    }
+
+    $("search").addEventListener("input", renderList);
+    $("approver").addEventListener("input", refresh);
+    $("message").addEventListener("input", refresh);
+    $("reset").addEventListener("click", () => { if (selected) { $("message").value = suggested(selected); refresh(); } });
+    $("call").addEventListener("click", send);
+
+    renderList();
+    const wanted = new URLSearchParams(location.search).get("community") || location.hash.slice(1);
+    const first = DATA.communities.find((c) => c.id === wanted) || DATA.communities.find((c) => c.level === "much_more");
+    if (first) { choose(first); }
+    poll();
+    setInterval(poll, 2000);
+  </script>
+</body>
+</html>
