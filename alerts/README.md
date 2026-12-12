@@ -8,6 +8,7 @@ For the demo the call is simulated inside the browser: a full-screen incoming-ca
 
 - `client/family-alerts.js`: the framework-free ES module (`subscribe`, `mountIncomingCall`, `triggerAlert` and helpers).
 - `client/autowire.js`: one-line wiring for an app that exposes the Palm Tree opt-in hook (the parents app does).
+- `client/qr.js`: a small offline QR code maker (`qrSvg(text)`), used by the trigger page so a phone can scan the app's address.
 - `client/react.js`: a tiny `useFamilyAlerts` hook for React apps. The module itself does not depend on React.
 - `server/relay.mjs`: a no-dependency Node relay (`POST /alerts`, Server-Sent Events) so a trigger on one device rings phones on other devices. It also serves the app folders, so one process is enough for a demo.
 - `server/vite-plugin.mjs`: the same endpoints as a Vite plugin, for an app that wants to host them on its own dev server.
@@ -43,6 +44,18 @@ For an app that exposes the Palm Tree hook (`window.PalmTreeCommunity` and the `
 ```html
 <script type="module" src="../alerts/client/autowire.js"></script>
 ```
+
+If the app's web root is its own folder (the parents app is served from `community/`), the page cannot reach `../alerts`. Copy the two client files into the app and load the copy:
+
+```bash
+mkdir -p community/alerts-client && cp alerts/client/family-alerts.js alerts/client/autowire.js community/alerts-client/
+```
+
+```html
+<script type="module" src="alerts-client/autowire.js"></script>
+```
+
+The copy still finds the relay by itself (the page's own origin first, then port 5199 on the same host). Copy again after any change in `alerts/client/`.
 
 In React:
 
@@ -102,7 +115,7 @@ export default { plugins: [familyAlerts()], server: { host: true } };
 ## Thirty-second demo
 
 1. On the laptop: `node alerts/server/relay.mjs`, then open `http://localhost:5199/alerts/demo/trigger.html`. Ghost Gum Lagoon is already selected: much more than usual in November 2025.
-2. On a phone on the same wifi, open the address shown under "Ring a real phone" (the parents app for that community), and turn on "Get a call if something serious happens in my community". The trigger page now says "1 phone has calls turned on".
+2. On a phone on the same wifi, scan the QR code under "Ring a real phone" (it opens the parents app for that community), and turn on "Get a call if something serious happens in my community". The trigger page now says "1 phone has calls turned on".
 3. On the laptop, type the approving person's name and press "Call families in Ghost Gum Lagoon".
 4. The phone rings. Accept: the clinic's message is read aloud and shown with the "Come to the clinic" card.
 
