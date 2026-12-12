@@ -280,13 +280,15 @@ export function Board() {
   const headline =
     real.length === 0
       ? 'Nothing needs you this month'
-      : `${real.length} ${real.length === 1 ? 'thing needs' : 'things need'} you this month`;
+      : curOpen.length === 0
+        ? `${real.length === 1 ? 'The signal has' : `All ${real.length} signals have`} a decision`
+        : `${curOpen.length} ${curOpen.length === 1 ? 'thing needs' : 'things need'} you this month`;
   const status = approval
     ? `Approved for sharing by ${approval.by}`
     : real.length === 0
       ? 'The note is ready for a named person'
       : curOpen.length > 0
-        ? `${curOpen.length} waiting for a decision`
+        ? `${curOpen.length} of ${real.length} waiting for a decision: act, or not needed`
         : 'Every signal has a decision. The note is ready for a named person.';
 
   const lensNote = [
@@ -413,7 +415,7 @@ export function Board() {
       </div>
 
       {zoom && revealed >= 0 && (
-        <div className="sigs" key={row.month} style={{ left: dockW + 44, top: headBottom + 10 }}>
+        <div className={`sigs ${real.length + gone.length > 3 ? 'sigs--many' : ''}`} key={row.month} style={{ left: dockW + 44, top: headBottom + 10 }}>
           <div className="sigs-head">
             <span>Signal</span>
             <span>Double check</span>

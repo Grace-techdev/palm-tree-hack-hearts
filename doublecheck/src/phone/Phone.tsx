@@ -76,9 +76,17 @@ export function Phone({ docked }: { docked?: boolean }) {
 
   // When the last decision is made, bring the note into view.
   const noteRef = useRef<HTMLElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const wasUnlocked = useRef(unlocked);
+  const lastMonth = useRef(s.month);
   useEffect(() => {
-    if (unlocked && !wasUnlocked.current) noteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (lastMonth.current !== s.month) {
+      // A new month starts at the top.
+      scrollRef.current?.scrollTo({ top: 0 });
+    } else if (unlocked && !wasUnlocked.current) {
+      noteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    lastMonth.current = s.month;
     wasUnlocked.current = unlocked;
   }, [unlocked, s.month]);
 
@@ -128,7 +136,7 @@ export function Phone({ docked }: { docked?: boolean }) {
         </div>
       </header>
 
-      <div className="p-scroll">
+      <div className="p-scroll" ref={scrollRef}>
         <section>
           <h3 className={open.length ? 'h-hot' : 'h-ok'}>
             {real.length === 0
@@ -186,7 +194,7 @@ export function Phone({ docked }: { docked?: boolean }) {
           })}
         </section>
 
-        {(gone.length > 0 || true) && (
+        {(
           <section>
             <h3>Checked for you, nothing to do</h3>
             <ul className="auto">
