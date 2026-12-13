@@ -68,10 +68,7 @@ export function roomLink(path, room, hash) {
   u.searchParams.set("room", room);
   let share = null;
   try { share = new URLSearchParams(location.search).get("share"); } catch (err) { /* fine */ }
-  if (share && /^[A-Za-z0-9]{8,64}$/.test(share)) {
-    u.searchParams.set("share", share);
-    u.searchParams.set("_vercel_share", share);
-  }
+  if (share && /^[A-Za-z0-9]{8,64}$/.test(share)) { u.searchParams.set("_vercel_share", share); }
   if (hash) { u.hash = hash; }
   return u.toString();
 }

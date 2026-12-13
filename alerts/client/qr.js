@@ -1,14 +1,19 @@
 /**
  * Minimal QR code maker, no dependencies, works offline.
- * Byte mode, error correction level L, versions 1 to 5 (up to 106 bytes): enough
- * for a local address such as http://192.168.1.20:5199/community/#C050.
+ * Byte mode, error correction level L, versions 1 to 9 (up to 230 bytes): enough
+ * for a local address such as http://192.168.1.20:5199/community/#C050, or a long
+ * hosted address with a room name and a share token.
  *
  *   import { qrSvg } from "./qr.js";
  *   element.innerHTML = qrSvg("http://192.168.1.20:5199/community/");
  */
 
-// Per version (level L): total codewords, error correction codewords. One block each.
-const VERSIONS = [null, [26, 7], [44, 10], [70, 15], [100, 20], [134, 26]];
+// Per version (level L): error correction codewords per block, blocks, data codewords per block.
+const VERSIONS = [null, [7, 1, 19], [10, 1, 34], [15, 1, 55], [20, 1, 80], [26, 1, 108],
+  [18, 2, 68], [20, 2, 78], [24, 2, 97], [30, 2, 116]];
+// Alignment pattern centres per version (every pair of these, except where a finder sits).
+const ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46]];
+const MAX_VERSION = 9;   // from version 10, byte mode needs a 16-bit length: not supported here
 
 function gfMul(x, y) {
   let z = 0;
@@ -81,11 +86,12 @@ function penalty(m) {
  */
 export function qrMatrix(text) {
   const bytes = Array.from(new TextEncoder().encode(text));
+  const capacity = (v) => VERSIONS[v][1] * VERSIONS[v][2] - 2;   // 4-bit mode + 8-bit length take 2 codewords
   let version = 1;
-  while (version <= 5 && bytes.length > VERSIONS[version][0] - VERSIONS[version][1] - 2) { version++; }
-  if (version > 5) { throw new Error("Text is too long for this QR maker (106 bytes at most)."); }
-  const [total, ecLen] = VERSIONS[version];
-  const dataLen = total - ecLen;
+  while (version <= MAX_VERSION && bytes.length > capacity(version)) { version++; }
+  if (version > MAX_VERSION) { throw new Error("Text is too long for this QR maker (" + capacity(MAX_VERSION) + " bytes at most)."); }
+  const [ecLen, blockCount, perBlock] = VERSIONS[version];
+  const dataLen = blockCount * perBlock;
 
   // Data codewords: mode 0100, 8-bit length, the bytes, terminator, padding.
   const bits = [];
@@ -98,7 +104,16 @@ export function qrMatrix(text) {
   for (let pad = 0xec; bits.length < dataLen * 8; pad ^= 0xec ^ 0x11) { push(pad, 8); }
   const data = [];
   for (let i = 0; i < bits.length; i += 8) { data.push(parseInt(bits.slice(i, i + 8).join(""), 2)); }
-  const codewords = data.concat(rsRemainder(data, rsDivisor(ecLen)));
+  // Split into blocks, add error correction to each, then interleave: data first, then error correction.
+  const divisor = rsDivisor(ecLen);
+  const blocks = [];
+  for (let b = 0; b < blockCount; b++) {
+    const d = data.slice(b * perBlock, (b + 1) * perBlock);
+    blocks.push({ d, e: rsRemainder(d, divisor) });
+  }
+  const codewords = [];
+  for (let k = 0; k < perBlock; k++) { blocks.forEach((bl) => codewords.push(bl.d[k])); }
+  for (let k = 0; k < ecLen; k++) { blocks.forEach((bl) => codewords.push(bl.e[k])); }
 
   const size = 17 + 4 * version;
   const base = Array.from({ length: size }, () => new Array(size).fill(false));
@@ -118,10 +133,24 @@ export function qrMatrix(text) {
       }
     }
   }
-  if (version > 1) {                                                                        // alignment
-    const c = 4 * version + 10;
-    for (let dy = -2; dy <= 2; dy++) {
-      for (let dx = -2; dx <= 2; dx++) { set(c + dx, c + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
+  const pos = ALIGN[version];                                                               // alignment
+  for (const cy of pos) {
+    for (const cx of pos) {
+      if ((cx === 6 && cy === 6) || (cx === 6 && cy === size - 7) || (cx === size - 7 && cy === 6)) { continue; }
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) { set(cx + dx, cy + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
+      }
+    }
+  }
+  if (version >= 7) {                                                                       // version information
+    let rem = version;
+    for (let k = 0; k < 12; k++) { rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25); }
+    const info = (version << 12) | rem;
+    for (let k = 0; k < 18; k++) {
+      const dark = ((info >>> k) & 1) === 1;
+      const a = size - 11 + (k % 3), b = Math.floor(k / 3);
+      set(a, b, dark);
+      set(b, a, dark);
     }
   }
   const format = (m, mask) => {
