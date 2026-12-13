@@ -138,6 +138,8 @@
   </main>
 
   <script src="hotspots.js"></script>
+  <script src="../../clinics/call-message.js"></script>
+  <script src="voice/manifest.js"></script>
   <script type="module">
     import { triggerAlert, defaultMessage, relayStatus } from "../client/family-alerts.js";
     import { qrSvg } from "../client/qr.js";
@@ -282,13 +284,18 @@
       refresh();
       const box = $("result");
       try {
+        // The suggested words have a recording (alerts/demo/voice), so every phone hears the same voice.
+        // Edited words have none, and the phone reads them with its own voice.
+        const words = $("message").value.trim();
+        const recorded = window.CallMessage && (window.CALL_VOICE || {})[window.CallMessage.hash(words)];
         const out = await triggerAlert({
           communityId: selected.id,
           communityName: selected.name,
           clinicName: selected.clinic,
           level: selected.level,
-          message: $("message").value,
-          approvedBy: $("approver").value
+          message: words,
+          approvedBy: $("approver").value,
+          audio: recorded || undefined
         });
         const time = new Date(out.alert.sentAt).toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" });
         const reach = out.via === "relay"

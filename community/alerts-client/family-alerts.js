@@ -195,7 +195,7 @@ export function subscribe(options) {
  * Send an alert call to every opted-in phone for a community.
  * A named clinic person must approve: `approvedBy` is required.
  * @param {{communityId: string, communityName?: string, clinicName: string, level?: string,
- *          message: string, approvedBy: string, relayUrl?: string}} input
+ *          message: string, approvedBy: string, audio?: string, relayUrl?: string}} input
  * @returns {Promise<{alert: FamilyAlert, via: "relay"|"broadcast", listeners: number|null}>}
  */
 export async function triggerAlert(input) {
@@ -215,6 +215,9 @@ export async function triggerAlert(input) {
     level: text(input.level) || "more",
     message: text(input.message),
     approvedBy: text(input.approvedBy),
+    // A ready-made recording of these exact words, played on Accept instead of the device voice.
+    // Only the demo voice folder is accepted, the same rule the relay applies.
+    audio: /^\/alerts\/demo\/voice\/[a-f0-9]{8}\.mp3$/.test(text(input.audio)) ? text(input.audio) : undefined,
     sentAt: new Date().toISOString(),
     synthetic: true
   };
