@@ -23,7 +23,7 @@ For the demo the call is simulated inside the browser: a full-screen incoming-ca
 node alerts/server/relay.mjs
 ```
 
-It listens on port 5199 on every network interface, so a phone on the same wifi can connect, and prints the addresses to use. Options: `--port 5200`, `--serve alerts,community,clinics` (which top-level folders it serves as static files).
+It listens on port 5199 on every network interface, so a phone on the same wifi can connect, and prints the addresses to use. Options: `--port 5200`, `--serve alerts,community,clinics,live` (which top-level folders it serves as static files).
 
 - Clinic trigger: `http://localhost:5199/alerts/demo/trigger.html`
 - Parents app: `http://localhost:5199/community/`

@@ -12,7 +12,7 @@
  * address is enough for a demo:  http://<laptop>:5199/community/  and
  * http://<laptop>:5199/alerts/demo/trigger.html
  *
- * Run:  node alerts/server/relay.mjs  [--port 5199] [--host 127.0.0.1] [--serve alerts,community,clinics]
+ * Run:  node alerts/server/relay.mjs  [--port 5199] [--host 127.0.0.1] [--serve alerts,community,clinics,live]
  * CORS is open: this is a local demo relay, not a production service.
  */
 import http from "node:http";
@@ -257,7 +257,7 @@ export function startRelay(options = {}) {
   const host = options.host || "0.0.0.0";              // also on the LAN, so a phone on the same wifi can connect
   const log = options.quiet ? () => {} : (line) => console.log("[alerts] " + line);
   const alerts = createAlertsHandler({ notifiers: options.notifiers, port, log });
-  const statics = createStaticHandler(options.root || REPO_ROOT, options.serve || ["alerts", "community", "clinics"]);
+  const statics = createStaticHandler(options.root || REPO_ROOT, options.serve || ["alerts", "community", "clinics", "live"]);
   const server = http.createServer(async (req, res) => {
     try {
       const handled = await alerts(req, res);

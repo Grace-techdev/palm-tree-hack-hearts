@@ -302,7 +302,8 @@
           ? "Rang " + out.listeners + (out.listeners === 1 ? " phone" : " phones") + " in " + selected.name
           : "Sent to open tabs in this browser (no relay running) for " + selected.name;
         box.className = "result";
-        box.textContent = reach + " at " + time + ". Approved by " + out.alert.approvedBy + ".";
+        box.textContent = reach + " at " + time + ". Approved by " + out.alert.approvedBy + "." +
+          (out.live && out.live.ok ? " " + out.live.phones + (out.live.phones === 1 ? " phone" : " phones") + " in the live room got it." : "");
         const pin = $("call-pin").value.trim();
         if (pin) {
           try {

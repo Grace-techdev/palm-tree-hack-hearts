@@ -115,6 +115,7 @@
   // Connection line under the switch, reported by the alert module (if it is loaded).
   var ALERT_STATUS = {
     "relay": "Connected to the clinic.",
+    "live": "Connected to the clinic.",
     "tab-only": "Demo: calls reach this device only.",
     "reconnecting": "Reconnecting to the clinic."
   };
@@ -555,7 +556,9 @@
       localStorage.setItem(ASKED_KEY, state.community);
       localStorage.setItem(PHONE_KEY, DEMO_PHONE);
       localStorage.setItem(ALERT_KEY, state.community);
-      history.replaceState(null, "", location.pathname);
+      // Keep ?room= (the live room the clinic's QR code points to); drop the rest.
+      var room = new URLSearchParams(location.search).get("room");
+      history.replaceState(null, "", location.pathname + (room ? "?room=" + encodeURIComponent(room) : ""));
     } catch (err) { /* private mode */ }
   } else if (state.community && community() && !asked()) {
     state.signup = true;

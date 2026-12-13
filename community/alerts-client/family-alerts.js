@@ -140,7 +140,12 @@ export function subscribe(options) {
   let source = null;
   let retry = null;
 
-  const status = function (s) { if (!closed && options.onStatus) { options.onStatus(s); } };
+  let liveUp = false;
+  // With the live room connected, a missing relay no longer means "this device only".
+  const status = function (s) {
+    if (closed || !options.onStatus) { return; }
+    options.onStatus(liveUp && (s === "tab-only" || s === "reconnecting") ? "live" : s);
+  };
   const deliver = function (alert, via) {
     if (closed || !alert || !alert.id || seen.has(alert.id)) { return; }
     if (communityId !== "*" && alert.communityId !== communityId) { return; }
@@ -154,6 +159,18 @@ export function subscribe(options) {
       if (e.data && e.data.type === "alert") { deliver(e.data.alert, "broadcast"); }
     };
   }
+
+  // Live room (live/live-room.js): reaches this phone on any network, no relay needed.
+  // The room comes from the address (?room=...), which the clinic's QR code sets.
+  let live = null;
+  import(LIVE_MODULE).then(function (m) {
+    if (closed) { return; }
+    live = m.joinRoom(m.roomFromUrl(), {
+      role: "phone",
+      onEvent: function (evt) { if (evt.type === "family-alert") { deliver(evt.data, "live"); } },
+      onStatus: function (s) { liveUp = s === "live"; if (liveUp) { status("live"); } }
+    });
+  }).catch(function () { /* no live room: the relay and tabs still work */ });
 
   const connect = async function () {
     if (closed) { return; }
@@ -186,7 +203,30 @@ export function subscribe(options) {
     clearTimeout(retry);
     if (source) { source.close(); }
     if (channel) { channel.close(); }
+    if (live) { live.leave(); }
   };
+}
+
+/* ------------------------------------------------------------------ live room */
+
+const LIVE_MODULE = new URL("../../live/live-room.js", import.meta.url).href;
+let stageRoom = null;
+
+/**
+ * Send an alert to every phone in the live room (see live/live-room.js), on any network.
+ * triggerAlert does this for you; call it yourself only after posting to a relay directly.
+ * @param {FamilyAlert} alert an alert with an id (the same id the relay got, so no phone rings twice)
+ * @returns {Promise<{ok: boolean, phones?: number, room?: string, error?: string}>}
+ */
+export async function sendLiveAlert(alert) {
+  try {
+    const m = await import(LIVE_MODULE);
+    if (!stageRoom) { stageRoom = m.joinRoom(m.roomFromUrl(), { role: "stage" }); }
+    const out = await stageRoom.send("family-alert", alert);
+    return { ok: out.ok, phones: out.phones, room: stageRoom.room, error: out.ok ? undefined : out.live };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
 }
 
 /* ------------------------------------------------------------------ trigger */
@@ -194,7 +234,7 @@ export function subscribe(options) {
 /**
  * Send an alert call to every opted-in phone for a community.
  * A named clinic person must approve: `approvedBy` is required.
- * @param {{communityId: string, communityName?: string, clinicName: string, level?: string,
+ * @param {{id?: string, communityId: string, communityName?: string, clinicName: string, level?: string,
  *          message: string, approvedBy: string, audio?: string, relayUrl?: string}} input
  * @returns {Promise<{alert: FamilyAlert, via: "relay"|"broadcast", listeners: number|null}>}
  */
@@ -208,7 +248,7 @@ export async function triggerAlert(input) {
 
   /** @type {FamilyAlert} */
   const alert = {
-    id: newId(),
+    id: text(input.id) || newId(),
     communityId: text(input.communityId),
     communityName: text(input.communityName) || undefined,
     clinicName: text(input.clinicName),
@@ -247,7 +287,8 @@ export async function triggerAlert(input) {
     channel.postMessage({ type: "alert", alert: alert });   // same id, so phones never ring twice
     setTimeout(function () { channel.close(); }, 300);
   }
-  return { alert: alert, via: via, listeners: listeners };
+  const live = await sendLiveAlert(alert);
+  return { alert: alert, via: via, listeners: listeners, live: live };
 }
 
 /* ------------------------------------------------------------------ sound */

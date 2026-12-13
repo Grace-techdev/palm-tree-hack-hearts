@@ -262,7 +262,38 @@
       </form>
       <p class="call-listen" data-call-listen></p>
       ${callNote ? `<p class="call-note ${callNote.ok ? "ok" : "bad"}" role="status">${esc(callNote.text)}</p>` : ""}
+      <div data-call-live>${liveBlock()}</div>
     </div>`;
+  }
+
+  // Live room (live/live-room.js): the QR code brings phones into the room from any network,
+  // and the count says how many are in before anyone presses the button. ?room= picks the room.
+  const live = { status: "connecting", phones: 0, room: null, link: null, qrSvg: null, qrFor: "", qrHtml: "" };
+  Promise.all([import("../live/live-room.js"), import("../alerts/client/qr.js")]).then(([L, Q]) => {
+    live.room = L.roomFromUrl();
+    live.link = (communityId) => L.roomLink("../community/", live.room, communityId);
+    live.qrSvg = Q.qrSvg;
+    L.joinRoom(live.room, {
+      role: "stage",
+      onStatus: (s) => { live.status = s; paintLive(); },
+      onPresence: (p) => { live.phones = p.phones; paintLive(); }
+    });
+    paintLive();
+  }).catch(() => { live.status = "offline"; });
+  function liveBlock() {
+    if (!live.qrSvg || !state.me) return "";
+    const link = live.link(state.me);
+    if (live.qrFor !== link) { live.qrFor = link; live.qrHtml = live.qrSvg(link, { dark: "#1F2A2E" }); }
+    const count = live.status === "live" ? `${live.phones} phone${live.phones === 1 ? "" : "s"} in the room`
+      : live.status === "offline" ? "The live room cannot be reached: only family apps in this browser will ring."
+      : live.status === "reconnecting" ? "Reconnecting to the live room…" : "Joining the live room…";
+    return `<div class="call-live">${live.qrHtml}<div><b>Scan to join as a family phone</b>
+      <p class="call-live-count ${live.status === "live" ? "ok" : ""}">${count}</p>
+      <p class="call-live-link">Room ${esc(live.room)}</p></div></div>`;
+  }
+  function paintLive() {
+    const el = document.querySelector("[data-call-live]");
+    if (el) el.innerHTML = liveBlock();
   }
   // Where an alert relay may be running: this page's own server, or port 5199 on the same host.
   const relayBases = () => [location.origin, location.protocol + "//" + location.hostname + ":5199"];
@@ -311,26 +342,32 @@
   setInterval(refreshListeners, 4000);
   async function sendCall(message, by) {
     const me = byId[state.me];
-    const alert = { communityId: me.id, communityName: me.community, clinicName: me.clinic, level: at(me, "status") === "busier" ? "much_more" : "more", message, approvedBy: by };
+    // One id for every route, so a phone that hears the alert from both the relay and the live room rings once.
+    const alert = { id: "A" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), communityId: me.id, communityName: me.community, clinicName: me.clinic, level: at(me, "status") === "busier" ? "much_more" : "more", message, approvedBy: by };
     // A recording exists for the unedited wording of the latest month. Edited words are read by the phone's own voice instead.
     const recorded = (window.CALL_VOICE || {})[window.CallMessage.hash(message)];
     if (recorded) alert.audio = recorded;
+    let alerts;
+    try { alerts = await import("../alerts/client/family-alerts.js"); }
+    catch (err) { return { ok: false, text: "Could not load the alert module: " + err.message }; }
+    const sent = `Sent at ${new Date().toLocaleTimeString()}, approved by ${by}. `;
+    const liveText = (l) => l && l.ok ? `${l.phones} phone${l.phones === 1 ? "" : "s"} in the live room got it. ` : "The live room could not be reached. ";
     for (const base of relayBases()) {
       if (!(await relayHealth(base))) continue;   // no relay at this address: try the next
       try {
         const res = await fetch(base + "/alerts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(alert) });
         const body = await res.json();
         if (!res.ok) return { ok: false, text: body.error || "The alert was refused." };
+        const l = await alerts.sendLiveAlert(alert);
         const real = (body.notifiers || []).includes("voice-call"), fail = (body.failed || []).find((f) => f.name === "voice-call");
-        return { ok: !fail, text: `Sent at ${new Date().toLocaleTimeString()}, approved by ${by}. ` +
+        return { ok: !fail, text: sent +
           (real ? "A phone call is on its way. " : fail ? `The phone call did not go through: ${fail.error}. ` : "Real phone calls are switched off on this server. ") +
-          `${body.listeners || 0} open family app${body.listeners === 1 ? "" : "s"} rang.` };
+          `${body.listeners || 0} family app${body.listeners === 1 ? "" : "s"} on the relay rang. ` + liveText(l) };
       } catch (err) { /* no relay at this address: try the next */ }
     }
-    try { // no relay running: ring family apps open in this browser
-      const m = await import("../alerts/client/family-alerts.js");
-      await m.triggerAlert(alert);
-      return { ok: true, text: `Sent at ${new Date().toLocaleTimeString()}, approved by ${by}. No alert server is running, so only family apps open in this browser rang. No phone call was made.` };
+    try { // no relay: the live room reaches phones anywhere, and tabs in this browser ring too
+      const out = await alerts.triggerAlert(alert);
+      return { ok: true, text: sent + liveText(out.live) + "Family apps open in this browser rang too. No phone call was made." };
     } catch (err) { return { ok: false, text: "Could not send: " + err.message }; }
   }
 

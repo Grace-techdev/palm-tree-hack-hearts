@@ -196,3 +196,8 @@ table.fu .chip { margin-left: 6px; }
 .call-listen:empty { display: none; }
 .call-listen.ok { color: var(--teal); }
 .call-listen.warn { color: #9C4625; background: #F8E9E1; padding: 10px 14px; border-radius: 12px; }
+.call-live:empty { display: none; }
+.call-live { display: flex; gap: 16px; align-items: center; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.call-live svg { width: 132px; height: 132px; flex: none; }
+.call-live p { margin: 4px 0 0; font-size: 14px; color: var(--secondary); }
+.call-live .call-live-count.ok { color: var(--teal); font-weight: 600; }
