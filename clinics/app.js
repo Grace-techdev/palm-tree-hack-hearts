@@ -352,13 +352,15 @@
     catch (err) { return { ok: false, text: "Could not load the alert module: " + err.message }; }
     const sent = `Sent at ${new Date().toLocaleTimeString()}, approved by ${by}. `;
     const liveText = (l) => l && l.ok ? `${l.phones} phone${l.phones === 1 ? "" : "s"} in the live room got it. ` : "The live room could not be reached. ";
+    // The live room first, so phones ring at once; looking for a relay can take a few seconds where there is none.
+    const livePromise = alerts.sendLiveAlert(alert);
     for (const base of relayBases()) {
       if (!(await relayHealth(base))) continue;   // no relay at this address: try the next
       try {
         const res = await fetch(base + "/alerts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(alert) });
         const body = await res.json();
         if (!res.ok) return { ok: false, text: body.error || "The alert was refused." };
-        const l = await alerts.sendLiveAlert(alert);
+        const l = await livePromise;
         const real = (body.notifiers || []).includes("voice-call"), fail = (body.failed || []).find((f) => f.name === "voice-call");
         return { ok: !fail, text: sent +
           (real ? "A phone call is on its way. " : fail ? `The phone call did not go through: ${fail.error}. ` : "Real phone calls are switched off on this server. ") +
@@ -366,8 +368,8 @@
       } catch (err) { /* no relay at this address: try the next */ }
     }
     try { // no relay: the live room reaches phones anywhere, and tabs in this browser ring too
-      const out = await alerts.triggerAlert(alert);
-      return { ok: true, text: sent + liveText(out.live) + "Family apps open in this browser rang too. No phone call was made." };
+      await alerts.triggerAlert({ ...alert, live: false });   // tabs in this browser; the room already has it
+      return { ok: true, text: sent + liveText(await livePromise) + "Family apps open in this browser rang too. No phone call was made." };
     } catch (err) { return { ok: false, text: "Could not send: " + err.message }; }
   }
 

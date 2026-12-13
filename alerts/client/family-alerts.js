@@ -235,7 +235,7 @@ export async function sendLiveAlert(alert) {
  * Send an alert call to every opted-in phone for a community.
  * A named clinic person must approve: `approvedBy` is required.
  * @param {{id?: string, communityId: string, communityName?: string, clinicName: string, level?: string,
- *          message: string, approvedBy: string, audio?: string, relayUrl?: string}} input
+ *          message: string, approvedBy: string, audio?: string, relayUrl?: string, live?: boolean}} input
  * @returns {Promise<{alert: FamilyAlert, via: "relay"|"broadcast", listeners: number|null}>}
  */
 export async function triggerAlert(input) {
@@ -262,6 +262,10 @@ export async function triggerAlert(input) {
     synthetic: true
   };
 
+  // The live room goes first: looking for a relay can take a few seconds where there is none.
+  // input.live === false skips it, for a caller that has already sent to the room.
+  const livePromise = input.live === false ? Promise.resolve(null) : sendLiveAlert(alert);
+
   let via = "broadcast";
   let listeners = null;
   const base = await findRelay(input.relayUrl, true);
@@ -287,7 +291,7 @@ export async function triggerAlert(input) {
     channel.postMessage({ type: "alert", alert: alert });   // same id, so phones never ring twice
     setTimeout(function () { channel.close(); }, 300);
   }
-  const live = await sendLiveAlert(alert);
+  const live = await livePromise;
   return { alert: alert, via: via, listeners: listeners, live: live };
 }
 
