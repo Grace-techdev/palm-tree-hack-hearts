@@ -57,10 +57,21 @@ export function newRoomName() {
   return "room-" + Math.random().toString(36).slice(2, 8);
 }
 
-/** Full address for a QR code: path (relative to this page) with ?room= and an optional #hash. */
+/**
+ * Full address for a QR code: path (relative to this page) with ?room= and an optional #hash.
+ * On a protected Vercel preview, open the stage page with ?share=<token> (the token from a Vercel
+ * shareable link): QR links then carry it as _vercel_share, so phones get in without a Vercel login.
+ * Vercel removes _vercel_share from the address after the first visit, which is why it is read from ?share=.
+ */
 export function roomLink(path, room, hash) {
   const u = new URL(path, location.href);
   u.searchParams.set("room", room);
+  let share = null;
+  try { share = new URLSearchParams(location.search).get("share"); } catch (err) { /* fine */ }
+  if (share && /^[A-Za-z0-9]{8,64}$/.test(share)) {
+    u.searchParams.set("share", share);
+    u.searchParams.set("_vercel_share", share);
+  }
   if (hash) { u.hash = hash; }
   return u.toString();
 }
@@ -95,8 +106,10 @@ function openRoom(name, role) {
     r.listeners.forEach(function (l) { if (l.onEvent) { l.onEvent(evt, info); } });
   };
 
-  // Tabs of the same browser: works with no internet at all.
-  try { r.tabs = typeof BroadcastChannel === "function" ? new BroadcastChannel(TAB_PREFIX + name) : null; } catch (err) { r.tabs = null; }
+  // Tabs of the same browser: works with no internet at all. ?notabs turns it off, so a test on one
+  // laptop has to go through Supabase, like a phone would.
+  const noTabs = typeof location !== "undefined" && /[?&]notabs\b/.test(location.search);
+  try { r.tabs = !noTabs && typeof BroadcastChannel === "function" ? new BroadcastChannel(TAB_PREFIX + name) : null; } catch (err) { r.tabs = null; }
   if (r.tabs) { r.tabs.onmessage = function (e) { r.deliver(e.data, "tab"); }; }
 
   supabaseClient().then(function (client) {

@@ -45,6 +45,8 @@ joinRoom(roomFromUrl(), { role: "phone", onEvent: (evt, info) => { if (evt.type 
 - The call: open `/clinics/`, pick a clinic, scan the QR code on the call panel with a phone, then press "Approve and call families".
 - `?room=name` picks a room (letters, digits, `-` and `_`, 3 to 40 characters). Without it, pages use `defaultRoom` from `live-config.js`. The lab makes a fresh room each time.
 - `?debug` adds a panel at the bottom left: room, role, connection state, phones and stages, and the last events with their route and delay. Tap it to hide the event list.
+- `?notabs` turns off the same-browser route, so two tabs on one laptop talk only through Supabase, the way phones do.
+- On a protected Vercel preview: make a shareable link in Vercel (Share, then "Anyone with the link"), and open the stage page with `?share=<token>&_vercel_share=<token>`, using the token from that link. Vercel removes `_vercel_share` after the first visit, but `?share=` stays, and the QR codes then carry the token so phones get in without a Vercel login. The free plan allows one shareable link.
 
 Delays shown on a phone compare two different clocks, so they can be off by the gap between the clocks. The lab's round trip is measured on the stage's own clock and is the number to trust; one way is about half of it.
 
