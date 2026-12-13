@@ -264,15 +264,32 @@
       ${callNote ? `<p class="call-note ${callNote.ok ? "ok" : "bad"}" role="status">${esc(callNote.text)}</p>` : ""}
     </div>`;
   }
+  // Where an alert relay may be running: this page's own server, or port 5199 on the same host.
+  const relayBases = () => [location.origin, location.protocol + "//" + location.hostname + ":5199"];
+  // Ask an address whether the relay is there. Give up after 1.5 s: on a static host (Vercel) port 5199
+  // never answers, and without a limit the browser waits for minutes and the call button hangs on "Calling…".
+  async function relayHealth(base) {
+    try {
+      const res = await fetch(base + "/alerts/health", { signal: AbortSignal.timeout(1500), cache: "no-store" });
+      const body = res.ok ? await res.json() : null;
+      return body && body.service === "palm-tree-family-alerts" ? body : null;
+    } catch (err) { return null; }
+  }
   // Say, before anyone presses the button, whether a family phone is listening for this community.
   // A call only rings phones that chose the same community, so a mismatch is the usual reason nothing rings.
+  let checkingListeners = false;
   async function refreshListeners() {
     const el = document.querySelector("[data-call-listen]");
-    if (!el || !state.me) return;
+    if (!el || !state.me || checkingListeners) return;
+    checkingListeners = true;
+    try { await showListeners(); } finally { checkingListeners = false; }
+  }
+  async function showListeners() {
     const me = byId[state.me];
-    for (const base of [location.origin, location.protocol + "//" + location.hostname + ":5199"]) {
+    for (const base of relayBases()) {
       try {
-        const h = await (await fetch(base + "/alerts/health")).json();
+        const h = await relayHealth(base);
+        if (!h) continue;
         const by = h.listeners || {}, here = by[me.id] || 0;
         const others = Object.keys(by).filter((id) => id !== me.id && id !== "*" && byId[id]).map((id) => byId[id]);
         const now = document.querySelector("[data-call-listen]");
@@ -298,8 +315,8 @@
     // A recording exists for the unedited wording of the latest month. Edited words are read by the phone's own voice instead.
     const recorded = (window.CALL_VOICE || {})[window.CallMessage.hash(message)];
     if (recorded) alert.audio = recorded;
-    const bases = [location.origin, location.protocol + "//" + location.hostname + ":5199"];
-    for (const base of bases) {
+    for (const base of relayBases()) {
+      if (!(await relayHealth(base))) continue;   // no relay at this address: try the next
       try {
         const res = await fetch(base + "/alerts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(alert) });
         const body = await res.json();
